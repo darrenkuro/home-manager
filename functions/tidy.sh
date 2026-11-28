@@ -11,8 +11,10 @@ _check_preamble || return 0
 # quick reclaim never costs a full upgrade cycle) and `archive` (Finder-hides
 # _archive/_processing/_trash folders). UI helpers come from functions/_ui.sh.
 #
-#   tidy            run everything
-#   tidy --dry-run  (or -n) preview every action + size, delete NOTHING
+#   tidy             run everything
+#   tidy --dry-run   (or -n) preview every action + size, delete NOTHING
+#   tidy --ds-store  also sweep .DS_Store files recursively under local
+#                    ~/Documents and ~/Desktop (opt-in; combines with -n)
 #
 # Safety invariants:
 #   • Deletes with /bin/rm, never `rm` (which is aliased to `trash`) — so cache
@@ -25,8 +27,13 @@ _check_preamble || return 0
 #     expect it to exist and regenerate only what they need.
 # ─────────────────────────────────────────────────────────────────────────────
 tidy() {
-    local dry_run=false
-    [[ "${1:-}" == "--dry-run" || "${1:-}" == "-n" ]] && dry_run=true
+    local dry_run=false ds_store=false arg
+    for arg in "$@"; do
+        case "$arg" in
+            --dry-run | -n) dry_run=true ;;
+            --ds-store) ds_store=true ;;
+        esac
+    done
 
     local total_freed=0 # kB, pre-delete du sum — only reported in dry-run; live runs print per-section host deltas
 
@@ -180,6 +187,25 @@ tidy() {
         [[ -d "$p" && -z "$(ls -A "$p" 2> /dev/null)" ]] && _safe_rm "$p"
     done
     [[ $removed -eq 0 ]] && printf '  %bnothing to scrub%b\n' "$_C_DIM" "$_C_RESET"
+
+    # Opt-in (--ds-store): recursive .DS_Store sweep over LOCAL trees only.
+    # Dropbox is deliberately excluded: nothing is ever rm'd inside
+    # ~/Library/CloudStorage (deletion there = move to Dropbox/_trash), the
+    # FileProvider walk hangs on online-only dirs, and Dropbox never syncs
+    # .DS_Store anyway (on its ignored-files list), so they cost nothing there.
+    # `command find`: plain find, no -L, so symlinks into Dropbox aren't followed.
+    if $ds_store; then
+        local ds_roots=("$HOME/Documents" "$HOME/Desktop") ds_count
+        ds_count=$(command find "${ds_roots[@]}" -xdev -type f -name .DS_Store 2> /dev/null | wc -l | tr -d ' ')
+        if ((ds_count == 0)); then
+            printf '  %bno .DS_Store files under ~/Documents ~/Desktop%b\n' "$_C_DIM" "$_C_RESET"
+        elif $dry_run; then
+            _item "would remove $ds_count .DS_Store files under ~/Documents ~/Desktop"
+        else
+            command find "${ds_roots[@]}" -xdev -type f -name .DS_Store -delete 2> /dev/null
+            _item "removed $ds_count .DS_Store files under ~/Documents ~/Desktop"
+        fi
+    fi
 
     # ─────────────────────────────────────────────────────────────────────────
     # 2. Clear caches (contents only; every entry regenerates on demand)
