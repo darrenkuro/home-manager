@@ -56,7 +56,6 @@ in
             # brew's tap-trust store falls back to scattering ~/.homebrew
             extraEnv.XDG_CONFIG_HOME = "${homeDir}/.config";
         };
-        brews = [ ];
         casks = selected.casks;
         masApps = selected.masApps;
     };
@@ -192,7 +191,7 @@ in
     system.primaryUser = user;
 
     # GUI env vars — single source of truth lives in lib/xdg-paths.nix.
-    # Shell-only vars (HISTFILE, ZSH_SESSION_DIR, color codes, DBOX/DEV/HM,
+    # Shell-only vars (HISTFILE, color codes, DBOX/DEV/HM,
     # NODE_REPL_HISTORY, PYTHON_HISTORY, HOMEBREW_NO_ENV_HINTS) stay in
     # modules/system/env.nix since GUI apps don't need them.
     launchd.user.envVariables = import ./lib/xdg-paths.nix { home = homeDir; };

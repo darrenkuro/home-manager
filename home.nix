@@ -83,7 +83,7 @@ in
 
     # ── Activation Scripts ──
     home.activation = {
-        # Create XDG state/cache directories for shell history, sessions, etc.
+        # Create XDG state/cache directories for shell history etc.
         # ($DEV only exists where development happens — not on the server)
         xdgStateDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         ${lib.optionalString ( !isServer ) ''run mkdir -p "$HOME/Documents/dev"''}
@@ -91,7 +91,6 @@ in
           "$HOME/.local/state/zsh" \
           "$HOME/.local/state/bash" \
           "$HOME/.local/state/less" \
-          "$HOME/.local/state/sessions" \
           "$HOME/.local/state/wakatime" \
           "$HOME/.local/state/vim" \
           "$HOME/.cache/zsh"
