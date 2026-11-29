@@ -131,11 +131,14 @@ in
         };
         envExtra = builtins.readFile ./scripts/load-nix.sh;
         profileExtra = builtins.readFile ./scripts/nix-prepend-path.sh;
+        # One compinit, dumping to the XDG cache; mkdir because `tidy` clears ~/.cache
+        completionInit = ''
+            autoload -Uz compinit && mkdir -p "$XDG_CACHE_HOME/zsh" && compinit -d "$XDG_CACHE_HOME/zsh/zcompdump"
+        '';
         initContent = lib.concatStringsSep "\n"
         (
             [
                 ( builtins.readFile ./scripts/source.sh )
-                ( builtins.readFile ./scripts/hygiene.sh )
             ] ++
             lib.optionals isMac [ ( builtins.readFile ./scripts/ssh-keychain.sh ) ] ++
             lib.optionals ( machine == "ft" ) [ ( builtins.readFile ./scripts/repeat-rate.sh ) ] );
