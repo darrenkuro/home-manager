@@ -285,6 +285,21 @@ tidy() {
         _skip "pnpm not installed"
     fi
 
+    # Claude Code (native install) keeps every version it ever downloaded,
+    # ~200-400MB each; keep only the one ~/.local/bin/claude points at.
+    local claude_live old_bin
+    claude_live=$(readlink "$HOME/.local/bin/claude" 2> /dev/null)
+    if [[ -f "$claude_live" ]]; then
+        for old_bin in "$HOME/.local/share/claude/versions"/*(N); do
+            [[ "$old_bin" == "$claude_live" ]] && continue
+            if $dry_run; then
+                _item "would remove Claude Code ${old_bin:t}"
+            else
+                /bin/rm -f "$old_bin" && _item "removed Claude Code ${old_bin:t}"
+            fi
+        done
+    fi
+
     _task "brew cleanup"
     if $dry_run; then
         _item "would run: brew cleanup && brew autoremove"
