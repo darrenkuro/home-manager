@@ -17,7 +17,11 @@ _check_preamble || return 0
 # ─────────────────────────────────────────────────────────────────────────────
 upgrade() {
     local dry_run=false
-    [[ "${1:-}" == "--dry-run" || "${1:-}" == "-n" ]] && dry_run=true
+    case "${1:-}" in
+        "") ;;
+        --dry-run | -n) dry_run=true ;;
+        *) echo "usage: upgrade [--dry-run]" >&2; return 2 ;;
+    esac
 
     # ─────────────────────────────────────────────────────────────────────────
     # 1. Homebrew — update formulae index, then upgrade outdated packages

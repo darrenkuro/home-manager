@@ -31,6 +31,7 @@ archive() {
         case "$arg" in
             --dry-run | -n) dry_run=true ;;
             --deep) deep=true ;;
+            *) echo "usage: archive [--dry-run] [--deep]" >&2; return 2 ;;
         esac
     done
 

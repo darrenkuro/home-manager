@@ -32,6 +32,7 @@ tidy() {
         case "$arg" in
             --dry-run | -n) dry_run=true ;;
             --ds-store) ds_store=true ;;
+            *) echo "usage: tidy [--dry-run] [--ds-store]" >&2; return 2 ;;
         esac
     done
 
