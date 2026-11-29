@@ -3,8 +3,8 @@ REQUIRED_TOOLS=(brew)
 _check_preamble || return 0
 
 # ─────────────────────────────────────────────────────────────────────────────
-# upgrade — the network half split out of `tidy`: brew update + upgrade, plus
-# a report-only Nix inputs reminder. Never mutates the hm repo (nix flake
+# upgrade — the network half split out of `tidy`: brew update + upgrade,
+# `claude update`, plus a report-only Nix inputs reminder. Never mutates the hm repo (nix flake
 # update changes flake.lock, which needs a commit — that stays manual). The
 # Alfred prefs repo is synced by `tsync`, not here.
 #
@@ -50,7 +50,22 @@ upgrade() {
     fi
 
     # ─────────────────────────────────────────────────────────────────────────
-    # 2. Nix inputs — report-only. `nix flake update` rewrites flake.lock in
+    # 2. Claude Code — native install whose auto-updater hm disables
+    #    (modules/apps/claude.nix), so this is the one place it gets updated.
+    # ─────────────────────────────────────────────────────────────────────────
+    _header "Claude Code"
+
+    if ! command -v claude > /dev/null 2>&1; then
+        _skip "claude not installed"
+    elif $dry_run; then
+        _item "installed: $(claude --version)"
+        _item "would run: claude update"
+    else
+        claude update
+    fi
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # 3. Nix inputs — report-only. `nix flake update` rewrites flake.lock in
     #    the hm repo and needs a commit before `re`, so it stays a manual step;
     #    this just surfaces how stale the inputs are.
     # ─────────────────────────────────────────────────────────────────────────
