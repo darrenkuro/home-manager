@@ -42,6 +42,13 @@ resolve_lock_conflicts() {
     ! rebasing
 }
 
+# On a side branch, a pull --rebase onto origin/main would rewrite it and the
+# lock bump would land there: build the branch as it is.
+if [ "$(g symbolic-ref --short -q HEAD)" != main ]; then
+    warn "not on main — skipping the pull and the own-input bump"
+    exit 0
+fi
+
 # 1. sync with origin
 if ! g pull -q --rebase --autostash origin main 2> /dev/null; then
     if rebasing; then
