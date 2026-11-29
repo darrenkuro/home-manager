@@ -11,7 +11,6 @@
 #   - Nix packages in ~/
 #   - Shell config, aliases, env vars
 #   - XDG dotfiles and app configs
-#   - Services' user halves (modules/services/<name>/home.nix)
 #
 { config, lib, profile, user, homeDir, ... }: let
     profiles = import ./profiles/macos.nix;

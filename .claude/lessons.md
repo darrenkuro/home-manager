@@ -46,7 +46,7 @@ Killing `pboard` mid-transfer wedges the local `useractivityd`: it stops hearing
 
 ## zsh alias-in-alias expansion (why functions use /bin/rm)
 
-zsh re-expands aliases inside alias text AND inside function bodies at source time. With `rm` aliased to trash on mac, any `rm` there silently becomes `trash` — so `functions/*.sh` call `/bin/rm` explicitly.
+zsh re-expands aliases inside alias text AND inside function bodies at source time. At shell startup the functions load before the aliases are defined, so it bites when a file is sourced into a shell that already has them (re-sourcing in a live shell, `zsh -ic 'source <file>'`). With `rm` aliased to trash on mac, any `rm` there then becomes `trash` — so `functions/*.sh` call `/bin/rm` (and `command ls`) explicitly.
 
 ## `git checkout -- <file>` reverts ALL uncommitted edits
 

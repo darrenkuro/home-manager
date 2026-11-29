@@ -1,7 +1,7 @@
 # Unison — two-way sync of ~/Documents/42tirana, the ambience tracks and the
 # Claude session state
 # between the MacBook and the work iMac, over Tailscale ssh (`work`, ssh.nix).
-# Manual only: `tsync` (functions/tsync.sh) runs the two profiles below; there
+# Manual only: `tsync` (functions/tsync.sh) runs the three profiles below; there
 # is no agent. Both Macs get the package (the iMac is the ssh server side); the
 # profiles are personal-profile only, since their roots name the iMac as the
 # peer. Unison's archives (ar*/fp* next to the profiles in ~/.config/unison) are

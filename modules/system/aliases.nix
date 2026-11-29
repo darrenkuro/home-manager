@@ -1,6 +1,6 @@
 { tag, profile, machine, lib, ... }: let
-    # Before a rebuild: pull --rebase, bump my own flake inputs (claude-config,
-    # bocal) to their pushed HEAD, commit flake.lock, push — scripts/bump-own.sh.
+    # Before a rebuild: pull --rebase, bump my own flake inputs (INPUTS in
+    # scripts/bump-own.sh) to their pushed HEAD, commit flake.lock, push.
     # Keeps the two Macs' lock commits in one line instead of racing. Fail-soft
     # except Ctrl-C (130). Ends in `&& `: the rebuild runs only if this passed.
     bumpOwn = "$HM/scripts/bump-own.sh && ";
@@ -26,7 +26,6 @@ in
             practice = "$DEV/dsa-collection/practice/practice";
 
             ncg = "nix-collect-garbage -d";
-            # `clean` moved to functions/clean.sh
 
             hmpsh = "git -C $HM add . && git -C $HM commit -m 'Auto-push' && git -C $HM push";
             hmpll = "git -C $HM pull";
@@ -60,7 +59,6 @@ in
                 dbox = "cd $DBOX";
                 hide = "chflags hidden";
                 unhide = "chflags nohidden";
-                # `sync-local`/`sync-cloud` (iCloud) moved to functions/icloud-sync.sh
                 rm = "echo \"☠️$YELLOW DANGEROUS CMD: using trash instread!$RESET\" && trash";
                 # Campus Slack bot (42admin skill, from bocal): `slack lookup <login>`,
                 # `slack send --to <login> --text - < msg.txt [--dry-run]`
@@ -68,7 +66,6 @@ in
                 # `mdserve` is installed as a real binary via modules/apps/mdserve.nix
                 # `netusage` is installed as a real binary via modules/apps/netusage.nix
                 nu = "netusage"; # short form
-                # `awake` moved to functions/awake.sh (backgrounds caffeinate, toggles)
                 remoteon = "sudo systemsetup -setremotelogin on";
                 remoteoff = "sudo systemsetup -setremotelogin off";
                 ytd = "yt-dlp -t mp4 --cookies-from-browser brave";

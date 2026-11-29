@@ -3,7 +3,7 @@
 
 Wraps `nettop -d` (which emits per-process deltas every interval)
 and renders two panels side by side:
-  - Live: per-second rate, by name+pid, sorted by current bandwidth
+  - Live: per-second rate, by name+pid (by name in two-panel mode), sorted by current bandwidth
   - Cumulative: absolute bytes since launch, by name, sorted by total
 
 Falls back to the live-only panel when the terminal is narrower

@@ -2,18 +2,13 @@
 #
 # Checks INSTALL_TAG against $HM_TAG, then verifies REQUIRED_TOOLS
 # are installed. Prints a warning and returns 1 on failure.
-# Both arrays are unset after the check regardless of outcome.
+# INSTALL_TAG, INSTALL_PROFILE and REQUIRED_TOOLS are unset after the check
+# regardless of outcome.
 #
 # Naming: the underscore prefix serves two purposes:
 #   1. Visually marks this as infrastructure, not a user-facing function
 #   2. source.sh skips all _*.sh files in the loop — underscore-prefixed
 #      files are sourced explicitly where needed, not auto-loaded
-#
-# Why not rely on glob sort order? Glob expansion sorts by LC_COLLATE.
-# In the C locale, _ (0x5F) sorts before lowercase letters (0x61+).
-# But in en_US.UTF-8 and other locales, collation rules may place
-# punctuation after letters, breaking the assumed ordering.
-# Explicit sourcing in source.sh avoids this locale dependency.
 #
 # Usage in each function file:
 #   INSTALL_TAG=(MAC LINUX)

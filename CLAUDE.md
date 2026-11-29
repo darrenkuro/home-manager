@@ -18,13 +18,13 @@ Machine identity (system, tag, profile, user — homeDir derived) lives in the `
 ```bash
 re      # mac: home-manager only (no sudo, brew, system.defaults, launchd); linux: home-manager switch
 sure    # mac: full darwin-rebuild (sudo) + btm-patch-nix.sh (personal only)
-# Both first run scripts/bump-own.sh: pull --rebase, bump claude-config + bocal, commit flake.lock, push (`bumpOwn`, modules/system/aliases.nix)
+# Both first run scripts/bump-own.sh: pull --rebase, bump my own inputs (`INPUTS` in the script), commit flake.lock, push (`bumpOwn`, modules/system/aliases.nix)
 
 # First-time install (mac; use #mac-work on the work iMac):
 sudo -v && sudo nix --extra-experimental-features "nix-command flakes" run nix-darwin -- switch --flake ~/.config/home-manager#mac && sudo ~/.config/home-manager/scripts/btm-patch-nix.sh && exec zsh
 
 nix flake update                          # bump upstream inputs (manual)
-dprint fmt <files>                        # Nix, JS/TS, JSON, Markdown, TOML, Python
+dprint fmt <files>                        # every language in dprint.json
 shellcheck functions/*.sh scripts/*.sh
 nix-collect-garbage -d
 ```
@@ -44,12 +44,11 @@ nix-collect-garbage -d
 - `modules/services/<name>/` — self-contained services:
   - `spec.nix` — shared facts (paths, port, package); imported by both halves
   - `darwin.nix` — system half: wrappers, launchd agents/daemons, BTM stub
-  - `home.nix` — user half (omitted if nothing user-scoped)
   - `<Name>.app/` — static BTM stub bundle (`Info.plist`, `PkgInfo`, `icon.icns`)
 
 ### Toggles — disabled ≠ deleted
 
-- **Services**: comment out the import line in root `darwin.nix` (and root `home.nix` if it has a user half), then `sure`. No `enableXxx` bools / `mkIf cfg.enable` gating. Polymarket is the parked exemplar.
+- **Services**: comment out the import line in root `darwin.nix`, then `sure`. No `enableXxx` bools / `mkIf cfg.enable` gating. Polymarket is the parked exemplar.
 - **Shell functions**: set `INSTALL_TAG=()` in the function file (e.g. `functions/icon.sh`).
 - Never delete toggled-off code in an audit — it's deliberately parked.
 

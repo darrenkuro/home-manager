@@ -9,6 +9,7 @@ _check_preamble || return 0
 # recovers the session's original cwd (each transcript line records
 # "cwd":"...") and resumes there in a subshell so the caller's pwd is
 # untouched. If that dir is gone, it resumes in the current dir instead.
+# Always passes --dangerously-skip-permissions.
 #
 #   $1  - full session ID (UUID)
 #   $@  - extra args forwarded verbatim to `claude`

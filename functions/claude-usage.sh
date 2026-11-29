@@ -44,10 +44,10 @@ claude-usage() {
             401) echo "Token expired. Use Claude Code to refresh (any prompt will do)." ;;
             429) echo "Retry in $(grep -i '^retry-after:' "$hdr" | tr -dc '0-9')s." ;;
         esac
-        rm -f "$hdr"
+        /bin/rm -f "$hdr"
         return 1
     fi
-    rm -f "$hdr"
+    /bin/rm -f "$hdr"
 
     printf '%s' "$resp" | python3 -c "
 import sys, json

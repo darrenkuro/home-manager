@@ -165,8 +165,6 @@ tidy() {
     _section "Scrubbing \$HOME"
 
     # Regenerable caches/artifacts that keep reappearing in $HOME despite XDG.
-    # (.docker is safe here because DOCKER_CONFIG points at $XDG_CONFIG_HOME/docker,
-    #  so this is a redundant copy, not your registry auth.)
     # NOTE: relocated paths (.npm .docker .nuget .matplotlib …) are deliberately
     # NOT here — they're report-only via the xdg_relocated drift map, so a broken
     # relocation surfaces as a warning instead of a silent delete. Only genuinely

@@ -94,7 +94,7 @@
         # darwin.nix still declares a plain darwin-store unlock daemon.
         enableNixBtm = false;
         # Desk Mac that stays on: no system sleep, wake for network, restart
-        # after a power cut — it runs scheduled jobs (cal.com notice agent).
+        # after a power cut — it runs scheduled jobs (the locations-archive agent).
         alwaysOn = true;
     };
 }

@@ -1,6 +1,8 @@
 #!/bin/bash
-# Patch Nix daemon plists with AssociatedBundleIdentifiers for BTM grouping.
-# Run after darwin-rebuild since nix-darwin doesn't support this key natively.
+# BTM (Login Items) fix-ups that nix-darwin can't express, run by `sure` after
+# the system switch: patch the Nix daemon plists with AssociatedBundleIdentifiers,
+# codesign the app stubs, unregister stray /nix/store stub copies from
+# LaunchServices, and regroup third-party helper agents under their vendor app.
 #
 # This script is idempotent - it checks if plists are already patched and only
 # makes changes if needed.
