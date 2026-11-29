@@ -11,6 +11,10 @@ clean() {
         tidy "$@"
         return
     fi
+    if [ "${HM_NAME:-}" != FT ]; then
+        echo "clean: tidy is unavailable here and the minimal scrub is ft-only" >&2
+        return 1
+    fi
     # ── ft fallback: lightweight $HOME scrub (no brew/nix/xcode) ──
     # Uses /bin/rm because `rm` is aliased to `trash`.
     /bin/rm -rf "$HOME/.cache" "$HOME/.npm" "$HOME/.matplotlib" \
