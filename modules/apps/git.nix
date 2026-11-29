@@ -1,6 +1,6 @@
 { lib, pkgs, sshKey, ... }: {
     home.packages = with pkgs;
-    [ git gh ];
+    [ gh ]; # git itself comes from programs.git
 
     programs.git = {
         enable = true;
