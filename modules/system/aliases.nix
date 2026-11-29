@@ -7,11 +7,15 @@
 in
 {
     programs.zsh.shellAliases = lib.mkMerge [
+        # ---- server: a minimal allowlist with neovim and no helix (home.nix), so the
+        # `hx $HM/…` edit aliases open nvim instead
+        ( lib.mkIf ( profile == "server" ) { hx = "nvim"; } )
+        ( lib.mkIf ( profile != "server" ) { cloc = "tokei"; } )
+
         # ---- common aliases (always enabled)
         {
             objdump = "objdump --disassembler-options=intel";
             ls = "eza --icons --ignore-glob='.DS_Store'";
-            cloc = "tokei";
             a = "hx $HM/modules/system/aliases.nix"; # Aliases (shared)
 
             # Faster navigation
@@ -87,5 +91,6 @@ in
             } )
     ];
 
-    imports = [ ./aliases-cp.nix ];
+    # README badge copiers; the server has no clipboard tool
+    imports = lib.optionals ( profile != "server" ) [ ./aliases-cp.nix ];
 }

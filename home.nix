@@ -17,7 +17,8 @@ in
         jq
         fzf
         bat
-    ] ++ lib.optionals ( !isServer ) [
+    ] ++
+    lib.optionals ( !isServer ) [
         tokei
         rename
         wakatime-cli
@@ -135,22 +136,21 @@ in
         '';
         initContent = lib.concatStringsSep "\n"
         (
-            [
-                ( builtins.readFile ./scripts/source.sh )
-            ] ++
+            [ ( builtins.readFile ./scripts/source.sh ) ] ++
             lib.optionals isMac [ ( builtins.readFile ./scripts/ssh-keychain.sh ) ] ++
             lib.optionals ( machine == "ft" ) [ ( builtins.readFile ./scripts/repeat-rate.sh ) ] );
     };
     programs.direnv = { enable = true; nix-direnv.enable = true; };
 
-    fonts.fontconfig.enable = true;
+    # Fonts and formatter configs are for machines that edit code; the server doesn't
+    fonts.fontconfig.enable = !isServer;
 
     # Repo ROOT (not configs/) so the dprint VSCode extension — which scopes
     # its formatter to the discovered config's folder — covers the whole repo,
     # and plain `dprint fmt` works here without --config-discovery=global.
-    xdg.configFile."dprint/dprint.json".source = ./dprint.json;
+    xdg.configFile."dprint/dprint.json" = lib.mkIf ( !isServer ) { source = ./dprint.json; };
     # Style for dprint's clang-format exec command (see configs/clang-format)
-    home.file.".clang-format".source = ./configs/clang-format;
+    home.file.".clang-format" = lib.mkIf ( !isServer ) { source = ./configs/clang-format; };
     # Ghostty's terminfo compiled into ~/.terminfo so SSH sessions from Ghostty
     # (TERM=xterm-ghostty) get working keys/colors on machines that only ship
     # the definition inside the app bundle (or not at all, like ft).
