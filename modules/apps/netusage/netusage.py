@@ -244,11 +244,14 @@ def render(sample: dict[str, tuple[int, int]], interval: float, top_n: int) -> N
 
 def main() -> None:
     top_n = int(sys.argv[1]) if len(sys.argv) > 1 else 15
-    interval = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
+    # nettop's -s takes whole seconds; rates divide by this same number
+    interval = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+    if interval < 1:
+        sys.exit("usage: netusage [top_n] [interval_seconds >= 1]")
 
     # nettop streams CSV only when -L is set; a pty makes it flush per-sample
     # (block-buffered into a pipe, line-buffered into a tty).
-    cmd = ["nettop", "-P", "-L", "9999999", "-s", str(int(interval)), "-x",
+    cmd = ["nettop", "-P", "-L", "9999999", "-s", str(interval), "-x",
            "-J", "bytes_in,bytes_out", "-d"]
     master_fd, slave_fd = pty.openpty()
     proc = subprocess.Popen(cmd, stdout=slave_fd, stderr=slave_fd, close_fds=True)
