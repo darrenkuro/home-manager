@@ -35,14 +35,14 @@ anki-restore() {
     stamp=$(date +%Y-%m-%d-%H%M)
     local safety="$HOME/Library/CloudStorage/Dropbox/_backup/claude/anki-prerestore-$stamp"
     if [ -z "$file" ]; then
-        file=$(command ls -t "$mirror"/backup-*.colpkg "$profile"/backups/backup-*.colpkg 2>/dev/null | head -1)
+        file=$(command ls -t "$mirror"/backup-*.colpkg(N) "$profile"/backups/backup-*.colpkg(N) 2>/dev/null | head -1)
     fi
     if [ ! -f "$file" ]; then
         echo "anki-restore: no backup found ($file)" >&2
         return 1
     fi
-    local zstd_cmd="zstd"
-    command -v zstd >/dev/null 2>&1 || zstd_cmd="nix run nixpkgs#zstd --"
+    local -a zstd_cmd=(zstd)
+    command -v zstd > /dev/null 2>&1 || zstd_cmd=(nix run nixpkgs#zstd --)
     echo "restore : ${file##*/}"
     echo "into    : $profile/collection.anki2 (current files moved to $safety/)"
     echo "media   : $mirror/collection.media/ → $profile/collection.media/ (no deletes)"
@@ -64,13 +64,17 @@ anki-restore() {
             fi
         done
     fi
+    # Prove the decompressor runs before the live collection is moved away
+    "${zstd_cmd[@]}" --version > /dev/null 2>&1 || {
+        echo "anki-restore: zstd is not runnable; nothing was changed" >&2
+        return 1
+    }
     mkdir -p "$safety"
     local f
     for f in collection.anki2 collection.anki2-wal collection.anki2-shm collection.media.db2; do
         [ -e "$profile/$f" ] && mv "$profile/$f" "$safety/"
     done
-    # shellcheck disable=SC2086  # zstd_cmd may be several words (nix run …)
-    unzip -p "$file" collection.anki21b | $zstd_cmd -d -q -o "$profile/collection.anki2" || {
+    unzip -p "$file" collection.anki21b | "${zstd_cmd[@]}" -d -q -o "$profile/collection.anki2" || {
         echo "anki-restore: decompression failed; the old files are in $safety" >&2
         return 1
     }
