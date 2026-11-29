@@ -65,7 +65,7 @@ choices easy to review without touching system defaults or dotfiles.
 
 Configs are managed two ways depending on whether the target app needs write access:
 
-- **Nix symlinks** (`xdg.configFile`) — for read-only configs (starship, dprint, Claude hooks/skills)
+- **Nix symlinks** (`xdg.configFile`) — for read-only configs (dprint, Claude hooks/skills)
 - **Copy-in-place** (`scripts/copy-files.sh`) — for configs that apps modify at runtime (VSCode settings, tmux; Claude `settings.json` gets a `jq` key-merge in `modules/apps/claude.nix`)
 
 ## Project Structure
