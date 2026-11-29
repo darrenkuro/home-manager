@@ -156,7 +156,8 @@ in
 
     # settings.json — owned by Claude Code (writable, never symlinked); hm injects
     # env.DISABLE_AUTOUPDATER (binary self-updates were flaky over the 215MB native
-    # download; update manually via `claude update`), env.FORCE_AUTOUPDATE_PLUGINS
+    # download; `upgrade` (functions/upgrade.sh) runs `claude update` instead and
+    # `tidy` prunes the old versions), env.FORCE_AUTOUPDATE_PLUGINS
     # (DISABLE_AUTOUPDATER also turns off plugin auto-update; this re-enables just
     # plugins, which froze from June to October) and cleanupPeriodDays=36500
     # (~100y — the 30-day default silently deletes session transcripts under
