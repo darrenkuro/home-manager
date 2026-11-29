@@ -31,7 +31,10 @@ archive() {
         case "$arg" in
             --dry-run | -n) dry_run=true ;;
             --deep) deep=true ;;
-            *) echo "usage: archive [--dry-run] [--deep]" >&2; return 2 ;;
+            *)
+                echo "usage: archive [--dry-run] [--deep]" >&2
+                return 2
+                ;;
         esac
     done
 
@@ -105,6 +108,7 @@ archive() {
         _task "Hiding $(_tilde "$folder")"
         if $dry_run; then
             _item "would hide"
+            hidden_count=$((hidden_count + 1))
         else
             chflags hidden "$folder" 2> /dev/null && {
                 _done "Hidden: $(_tilde "$folder")"
@@ -113,6 +117,8 @@ archive() {
         fi
     done < <(_scan_candidates)
 
+    local verb=Hidden
+    $dry_run && verb="Would hide"
     [[ $hidden_count -eq 0 ]] && printf '  %bNo new folders to hide%b\n' "$_C_DIM" "$_C_RESET" ||
-        printf '  %bHidden %d folders%b\n' "$_C_DIM" "$hidden_count" "$_C_RESET"
+        printf '  %b%s %d folders%b\n' "$_C_DIM" "$verb" "$hidden_count" "$_C_RESET"
 }
