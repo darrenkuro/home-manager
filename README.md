@@ -22,7 +22,7 @@ Personal [Home Manager](https://github.com/nix-community/home-manager) configura
 | `ft`       | `x86_64-linux`   | 42 school Linux (rootless)      |
 | `hetzner`  | `x86_64-linux`   | Personal server (Ubuntu)        |
 
-Three parameters flow through the entire config, conditionally including modules, packages, and aliases per target: `tag` (`mac`/`linux`, OS), `profile` (`personal`/`work`/`server`, purpose), and `name` (machine key, for one-machine quirks). The `server` profile is a minimal headless allowlist: shell backbone (zsh, starship, git, direnv, ssh) plus eza/fd/fzf/bat/jq and neovim — no dev toolchains or GUI-adjacent modules.
+Three parameters flow through the entire config, conditionally including modules, packages, and aliases per target: `tag` (`mac`/`linux`, OS), `profile` (`personal`/`work`/`server`, purpose), and `machine` (machine key, for one-machine quirks). The `server` profile is a minimal headless allowlist: shell backbone (zsh, starship, git, direnv, ssh) plus eza/fd/fzf/bat/jq and neovim — no dev toolchains or GUI-adjacent modules.
 
 ### Travel kit
 
@@ -45,12 +45,9 @@ removes only what the kit added.
 
 ### macOS profiles
 
-`mac` remains the full personal setup. `mac-work` is a separate, lean work
-profile: it retains the managed shell, Git, SSH, Helix, Claude, Ghostty,
-VS Code, Brave, Slack, Notion, Alfred and the JavaScript/Python/Docker
-toolchain. It deliberately excludes personal media, gaming, study, Dropbox,
-App Store apps, specialist Rust/assembly/C++ toolchains, and media-download
-tools.
+`mac` is the full personal setup. `mac-work` has the same shell and
+toolchain; only the GUI side is leaner: fewer casks and App Store apps, no
+Dropbox, and no BTM stubs.
 
 The exact app and Dock inventories live in `profiles/macos.nix`, making those
 choices easy to review without touching system defaults or dotfiles.
@@ -75,22 +72,26 @@ Configs are managed two ways depending on whether the target app needs write acc
 ├── flake.nix              # Entry point — machine map (user/arch/profile) +
 │                          #   darwinConfigurations (`sure`), homeConfigurations (`re`)
 ├── darwin.nix             # macOS system: homebrew, defaults, GUI env, service imports
-├── home.nix               # User env: packages, shell, activation, service imports
+├── home.nix               # User env: packages, shell, activation, module imports
+├── profiles/macos.nix     # Per-profile casks, App Store apps, Dock, opt-in services
 ├── lib/
+│   ├── activation.nix     # Fail-soft activation prelude (_hm_warn)
 │   ├── launchd-btm.nix    # BTM helpers: mkWrapper, mkStubInstall, stub paths
 │   └── xdg-paths.nix      # XDG env vars (shared by shell + GUI scopes)
 ├── modules/
 │   ├── apps/              # Per-app config (git, helix, starship, claude, ssh, …)
 │   ├── system/            # Aliases, env vars
-│   └── services/<name>/   # Self-contained services: spec.nix + darwin.nix
-│                          #   (+ home.nix if user-scoped) + <Name>.app BTM stub
+│   └── services/<name>/   # Self-contained services: darwin.nix
+│                          #   (+ spec.nix, <Name>.app BTM stub when needed)
 ├── functions/             # Shell functions sourced at init (each has tag/dep guard)
 ├── scripts/               # Shell init chain + activation scripts + btm-patch-nix.sh
-└── configs/               # Raw config files (starship, tmux, vscode, claude, …)
+├── configs/               # Raw config files (starship, tmux, vscode, claude, …)
+├── docs/manual-setup.md   # What still needs a human after the first switch
+└── travel.sh              # Portable kit for machines without Nix (see above)
 ```
 
 **Toggling a service** (e.g. polymarket): comment/uncomment its import line in
-`darwin.nix` (and `home.nix` if it has a user half), then run `sure` — same UX
+`darwin.nix`, then run `sure` — same UX
 as the Homebrew cask list. Shell functions toggle via `INSTALL_TAG=()`.
 
 ## Installation
@@ -121,7 +122,7 @@ script validates every prerequisite read-only and fails with a fix hint
 instead of letting the first activation die halfway.
 
 This configuration uses nix-darwin's Homebrew module for the work applications
-(Alfred, Brave, Claude, Ghostty, Notion, Slack, and VS Code). Homebrew is not
+(the `work` list in `profiles/macos.nix`). Homebrew is not
 installed by Home Manager or nix-darwin, so install it once before the first
 switch:
 
@@ -181,7 +182,7 @@ as your normal user. Do not add a private key to `/var/root/.ssh`.
 
 ### Updating an external flake input
 
-Tools/configs installed via `flake = false` inputs (`claude-config`, `obsidian-skills`, etc.) are pinned to a specific commit in `flake.lock`. `re`/`sure` bump `claude-config` automatically (and commit `flake.lock`); to bump an upstream one to its latest:
+Tools/configs installed via `flake = false` inputs (`claude-config`, `obsidian-skills`, etc.) are pinned to a specific commit in `flake.lock`. `re`/`sure` bump my own inputs (`INPUTS` in `scripts/bump-own.sh`) automatically and commit `flake.lock`; to bump an upstream one to its latest:
 
 ```bash
 nix flake update obsidian-skills
@@ -190,7 +191,7 @@ git commit -m "Bump obsidian-skills to latest"
 re   # or sure, depending on what changed
 ```
 
-Use `nix flake update` only when you want to refresh **all** inputs (nixpkgs, home-manager, plus every `flake = false` source tree). For routine tool updates, `--update-input <name>` is faster and produces a smaller diff.
+Use `nix flake update` only when you want to refresh **all** inputs (nixpkgs, home-manager, plus every `flake = false` source tree). For routine tool updates, `nix flake update <name>` is faster and produces a smaller diff.
 
 ### Linux (rootless, 42 school)
 
@@ -253,11 +254,12 @@ If empty, the encrypted APFS volume needs to be unlocked and mounted:
 ```bash
 # Find the Nix Store volume device and crypto user UUID
 diskutil apfs list | grep -B3 "Nix Store"
-diskutil apfs listCryptoUsers disk3s7  # replace with actual device
+diskutil apfs listCryptoUsers <device>  # e.g. disk3s7, from the line above
 
-# Unlock and mount (replace disk3s7 and UUID with values from above)
-sudo security find-generic-password -s 7F2237ED-FBD0-463A-B08C-EC01257136DA -w | \
-  sudo diskutil apfs unlockVolume disk3s7 -stdinpassphrase -user 7F2237ED-FBD0-463A-B08C-EC01257136DA
+# Unlock and mount with the device and crypto user UUID from above (the UUID
+# changes on every Nix reinstall, so never copy one from elsewhere)
+sudo security find-generic-password -s <uuid> -w | \
+  sudo diskutil apfs unlockVolume <device> -stdinpassphrase -user <uuid>
 ```
 
 The `darwin-store` LaunchDaemon should handle this automatically on boot. If it's failing, check the logs:
@@ -347,7 +349,6 @@ resolving to that one. `sure` unregisters those via `btm-patch-nix.sh`; see
 ### macOS
 
 - Zsh load order: `/etc/zshenv` → user zshenv → `/etc/zprofile` (Apple PATH) → user zprofile → `/etc/zshrc` → user zshrc → `/etc/zlogin` → user zlogin.
-- macOS system updates can overwrite `/etc/zshrc`. If this happens, run `sudo darwin-rebuild switch --flake $HM#mac` to restore the Nix sourcing. Alternatively, manually re-add to `/etc/zshrc`: `source /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh`.
 - nix-darwin manages system LaunchDaemons (`/Library/LaunchDaemons/org.nixos.*`) which auto-start on boot.
 - Avoid managing GUI apps through Nix — browsers, Discord, etc. update too frequently and fight with Nix's immutable store.
 
