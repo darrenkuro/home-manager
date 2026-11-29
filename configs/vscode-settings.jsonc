@@ -35,7 +35,6 @@
     "nix.enableLanguageServer": true,
     "nix.serverPath": "nil",
     //
-    "[python]": {},
     //   "python.formatting.blackPath": "$HOME/.nix-profile/bin/black",
     "python.linting.enabled": true,
     "python.linting.flake8Enabled": true,
@@ -50,7 +49,6 @@
     "typescript.updateImportsOnFileMove.enabled": "always",
     "javascript.updateImportsOnFileMove.enabled": "always",
     //
-    "material-icon-theme.files.associations": {},
     "material-icon-theme.folders.associations": {
         "obj": "tools",
         "files": "config",
