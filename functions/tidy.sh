@@ -248,7 +248,7 @@ tidy() {
         if $dry_run; then
             _item "would run: xcrun simctl delete unavailable"
         else
-            xcrun simctl delete unavailable > /dev/null 2>&1 && _done "Unavailable simulators removed"
+            if xcrun simctl delete unavailable > /dev/null 2>&1; then _done "Unavailable simulators removed"; else _fail "simctl delete unavailable failed"; fi
         fi
 
         # Per-macOS-build pre-linked simulator libraries (root-owned, but simctl
@@ -261,8 +261,11 @@ tidy() {
             if $dry_run; then
                 _item "would free ~$((kb / 1024))MB"
             else
-                xcrun simctl runtime dyld_shared_cache remove --all > /dev/null 2>&1 \
-                    && _done "Simulator dyld caches (${_C_DIM}~$((kb / 1024))MB${_C_RESET})"
+                if xcrun simctl runtime dyld_shared_cache remove --all > /dev/null 2>&1; then
+                    _done "Simulator dyld caches (${_C_DIM}~$((kb / 1024))MB${_C_RESET})"
+                else
+                    _fail "Simulator dyld cache removal failed"
+                fi
             fi
         fi
     fi
@@ -280,7 +283,7 @@ tidy() {
         if $dry_run; then
             _item "would run: pnpm store prune"
         else
-            pnpm store prune > /dev/null 2>&1 && _done "pnpm store pruned"
+            if pnpm store prune > /dev/null 2>&1; then _done "pnpm store pruned"; else _fail "pnpm store prune failed"; fi
         fi
     else
         _skip "pnpm not installed"
@@ -305,9 +308,9 @@ tidy() {
     if $dry_run; then
         _item "would run: brew cleanup && brew autoremove"
     else
-        brew cleanup --quiet > /dev/null 2>&1 && _done "brew cleanup complete"
+        if brew cleanup --quiet > /dev/null 2>&1; then _done "brew cleanup complete"; else _fail "brew cleanup failed"; fi
         _task "brew autoremove"
-        brew autoremove --quiet > /dev/null 2>&1 && _done "brew autoremove complete"
+        if brew autoremove --quiet > /dev/null 2>&1; then _done "brew autoremove complete"; else _fail "brew autoremove failed"; fi
     fi
 
     # Docker (Colima) — images and build cache are never expired by Docker

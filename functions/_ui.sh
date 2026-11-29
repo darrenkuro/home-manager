@@ -1,4 +1,4 @@
-# Shared terminal-UI helpers for the maintenance commands (tidy/upgrade/archive).
+# Shared terminal-UI helpers for every functions/*.sh command.
 #
 # Underscore-prefixed → skipped by the source.sh auto-load loop and sourced
 # explicitly right after _preamble.sh (same pattern, see _preamble.sh header).
@@ -6,7 +6,7 @@
 # Colors are globals so command bodies can use them inline ($_C_DIM …) without
 # each function redeclaring its own palette. $'…' makes them real ESC bytes, so
 # they render whether printf sees them via %b or %s.
-typeset -g _C_CYAN=$'\033[0;36m' _C_GREEN=$'\033[0;32m' _C_YELLOW=$'\033[0;33m' \
+typeset -g _C_CYAN=$'\033[0;36m' _C_GREEN=$'\033[0;32m' _C_RED=$'\033[0;31m' _C_YELLOW=$'\033[0;33m' \
     _C_DIM=$'\033[2m' _C_RESET=$'\033[0m' _C_BOLD=$'\033[1m'
 
 _header() { printf '\n%b━━━%b %b%s%b\n' "$_C_CYAN" "$_C_RESET" "$_C_BOLD" "$1" "$_C_RESET"; }
@@ -14,6 +14,7 @@ _task() { printf '  %b○%b %s' "$_C_DIM" "$_C_RESET" "$1"; }
 # \r alone only rewinds the cursor — \033[K erases to end of line so a _done/_skip
 # shorter than its _task text does not leave the task's tail visible.
 _done() { printf '\r\033[K  %b●%b %s\n' "$_C_GREEN" "$_C_RESET" "$1"; }
+_fail() { printf '\r\033[K  %b✗%b %s\n' "$_C_RED" "$_C_RESET" "$1"; }
 _skip() { printf '\r\033[K  %b○%b %s %b(skipped)%b\n' "$_C_YELLOW" "$_C_RESET" "$1" "$_C_DIM" "$_C_RESET"; }
 _item() { printf '    %b→%b %s\n' "$_C_DIM" "$_C_RESET" "$1"; }
 

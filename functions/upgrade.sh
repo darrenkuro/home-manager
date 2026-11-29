@@ -32,7 +32,7 @@ upgrade() {
     if $dry_run; then
         _skip "Updating formulae (dry run: index untouched)"
     else
-        brew update --quiet > /dev/null 2>&1 && _done "Formulae updated"
+        if brew update --quiet > /dev/null 2>&1; then _done "Formulae updated"; else _fail "brew update failed"; fi
     fi
 
     _task "Checking outdated packages..."
@@ -47,8 +47,11 @@ upgrade() {
         echo "$outdated" | while read -r pkg; do _item "$pkg"; done
         _item "would run: brew upgrade"
     else
-        brew upgrade --quiet
-        _done "Packages upgraded"
+        if brew upgrade --quiet; then
+            _done "Packages upgraded"
+        else
+            _fail "brew upgrade failed (some packages may be upgraded)"
+        fi
         printf '  %bUpgraded:%b\n' "$_C_DIM" "$_C_RESET"
         echo "$outdated" | while read -r pkg; do _item "$pkg"; done
     fi
