@@ -167,10 +167,6 @@ in
     home.activation.claudeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     settings="${config.xdg.configHome}/claude/settings.json"
     mkdir -p "$(dirname "$settings")"
-    # Remove old hm symlink if present
-    if [[ -L "$settings" ]]; then
-      rm "$settings"
-    fi
     # Seed with empty object if missing
     if [[ ! -f "$settings" ]]; then
       echo '{}' > "$settings"
@@ -179,7 +175,6 @@ in
       | ${mergeHmHooks}' \
       "$settings" > "$settings.tmp" \
       && mv "$settings.tmp" "$settings"
-    chmod u+w "$settings"
   '';
 
     # Validate Claude Code plugin configuration
