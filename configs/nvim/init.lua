@@ -166,9 +166,12 @@ map("n", "gy", p("lsp_type_definitions"), { desc = "Goto type definition" })
 map("n", "gr", p("lsp_references"), { desc = "Goto references" })
 map("n", "gi", p("lsp_implementations"), { desc = "Goto implementation" })
 
-map({ "n", "x" }, "<leader>c", "gcc", { remap = true, desc = "Toggle comment" })
-map("x", "<leader>c", "gc", { remap = true, desc = "Toggle comment" })
-map({ "n", "x" }, "<C-c>", "gcc", { remap = true, desc = "Toggle comment (helix C-c)" })
+-- gcc toggles the line in normal mode; in visual mode gc toggles the selection
+-- (gcc there would comment it and leave a pending c operator)
+for _, key in ipairs({ "<leader>c", "<C-c>" }) do
+    map("n", key, "gcc", { remap = true, desc = "Toggle comment" })
+    map("x", key, "gc", { remap = true, desc = "Toggle comment" })
+end
 map({ "n", "x" }, "<leader>y", '"+y', { desc = "Yank to clipboard" })
 map({ "n", "x" }, "<leader>p", '"+p', { desc = "Paste from clipboard" })
 map("n", "<leader>w", "<C-w>", { remap = true, desc = "Window" })
