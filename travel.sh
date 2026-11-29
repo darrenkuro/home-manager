@@ -25,7 +25,13 @@ else
     _DK_DIR="/tmp/dktravel-$(id -u)"
     _DK_BIN=$_DK_DIR/bin
 fi
-mkdir -p "$_DK_DIR" "$_DK_BIN"
+mkdir -p -m 700 "$_DK_DIR" && mkdir -p "$_DK_BIN"
+# The session cache is a predictable /tmp path: refuse one another user made,
+# or they choose what runs first on PATH
+if [ ! -O "$_DK_DIR" ]; then
+    echo "travel.sh: $_DK_DIR is not owned by you; refusing to use it" >&2
+    return 1 2> /dev/null || exit 1
+fi
 
 for _dk_p in "$HOME/.local/bin" "$_DK_BIN"; do
     case ":$PATH:" in
