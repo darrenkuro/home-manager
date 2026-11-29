@@ -189,8 +189,6 @@ in
         ./modules/apps/mdserve.nix
         ./modules/apps/ghostty.nix
         ./modules/apps/app-icons.nix
-    ] ++
-    lib.optionals isMac [
         ./modules/apps/unison.nix
         ./modules/apps/alfred.nix
         ./modules/apps/ambience.nix
