@@ -5,9 +5,9 @@ _check_preamble || return 0
 
 run() {
     if [ $# -eq 0 ]; then
-        cc -Wall -Wextra -Werror -x c <(grep -hv "////" *.c)
+        cc -Wall -Wextra -Werror -x c <(grep -hv "////" *.c) || return
     else
-        cc -Wall -Wextra -Werror -x c <(grep -v "////" "$1")
+        cc -Wall -Wextra -Werror -x c <(grep -v "////" "$1") || return
     fi
     ./a.out "${@:2}"
     local ret=$?
