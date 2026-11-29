@@ -58,8 +58,6 @@ in
                 unhide = "chflags nohidden";
                 # `sync-local`/`sync-cloud` (iCloud) moved to functions/icloud-sync.sh
                 rm = "echo \"☠️$YELLOW DANGEROUS CMD: using trash instread!$RESET\" && trash";
-                # Personal expense ledger: serve the dashboard live with in-browser editing
-                spending = "python3 $DEV/finance/serve.py";
                 # Campus Slack bot (42admin skill, from bocal): `slack lookup <login>`,
                 # `slack send --to <login> --text - < msg.txt [--dry-run]`
                 slack = "$HOME/.config/claude/skills/42admin/scripts/slack";
