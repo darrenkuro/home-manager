@@ -126,12 +126,20 @@
 
         // relative image paths resolve against the markdown file's own folder;
         // '..' segments must ride in ?p= or the browser normalizes them away
+        const decodeSrc = s => {
+            try {
+                return decodeURI(s);
+            } catch {
+                return s; // a literal % that was never an escape
+            }
+        };
         main.querySelectorAll("img[src]").forEach(img => {
             const src = img.getAttribute("src");
             if (!/^([a-z]+:|\/)/i.test(src)) {
                 const f = multi ? "f=" + enc(slug) : "";
                 img.src = src.split("/").includes("..")
-                    ? "/rel?p=" + enc(src) + (f && "&" + f)
+                    // marked percent-encodes the src; ?p= is decoded once by the server
+                    ? "/rel?p=" + enc(decodeSrc(src)) + (f && "&" + f)
                     : "/rel/" + src + (f && (src.includes("?") ? "&" : "?") + f);
             }
         });

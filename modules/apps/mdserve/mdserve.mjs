@@ -19,11 +19,13 @@ import { tmpdir } from 'node:os';
 
 const argv = process.argv.slice(2);
 const paths = [];
+let basePort = 8383;
 for (let i = 0; i < argv.length; i++) {
-  if (argv[i] === '--port') i++; // skip the flag and its value
+  if (argv[i] === '--port') basePort = Number(argv[++i]);
   else if (!argv[i].startsWith('--')) paths.push(argv[i]);
 }
-if (!paths.length) {
+// validated before the takeover below, so a bad flag never kills the old session
+if (!paths.length || !Number.isInteger(basePort) || basePort < 1 || basePort > 65535) {
   console.error('usage: mdserve <path>... [--port N] [--no-open]');
   process.exit(1);
 }
@@ -63,8 +65,6 @@ process.on('SIGINT', () => {
   process.exit(0);
 });
 
-const portIdx = argv.indexOf('--port');
-const basePort = portIdx > -1 ? Number(argv[portIdx + 1]) : 8383;
 const assets = join(dirname(fileURLToPath(import.meta.url)), 'assets');
 const types = {
   '.html': 'text/html; charset=utf-8',
