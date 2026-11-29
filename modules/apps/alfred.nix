@@ -1,8 +1,8 @@
 # Alfred — the preferences bundle is the private git repo darrenkuro/alfred-workflows
 # and lives at ~/.config/alfred/Alfred.alfredpreferences on every Mac. hm owns the
 # location, not the contents: the bundle is live state Alfred writes to, so it is
-# never a store symlink. Activation clones the repo when it is missing (moving an
-# old ~/Documents clone if there is one) and points Alfred at it through the
+# never a store symlink. Activation clones the repo when it is missing and
+# points Alfred at it through the
 # `current` key of ~/Library/Application Support/Alfred/prefs.json, the only
 # pointer Alfred has. Both steps are skipped with a warning while Alfred is
 # running, because Alfred holds the folder open and rewrites prefs.json itself.
@@ -10,7 +10,6 @@
 # commit, pull --rebase, push on both Macs. `doctor` warns on drift.
 { config, lib, pkgs, homeDir, ... }: let
     alfredDir = "${config.xdg.configHome}/alfred/Alfred.alfredpreferences";
-    oldDir = "${homeDir}/Documents/Alfred.alfredpreferences";
     prefsJson = "${homeDir}/Library/Application Support/Alfred/prefs.json";
     repo = "git@github.com:darrenkuro/alfred-workflows.git";
     # Alfred keeps a per-major-version history of chosen sync folders, home-relative
@@ -22,21 +21,12 @@ in
     home.activation.alfredPrefs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       (
         set -e
-        dir="${alfredDir}"; old="${oldDir}"; prefs="${prefsJson}"
+        dir="${alfredDir}"; prefs="${prefsJson}"
         running=false; /usr/bin/pgrep -xq Alfred && running=true
 
         if [ ! -d "$dir/.git" ]; then
-          if [ -d "$old/.git" ]; then
-            if $running; then
-              echo "⚠ Alfred: quit Alfred and run re again — the prefs bundle is still in ~/Documents"
-              exit 0
-            fi
-            run mkdir -p "$(dirname "$dir")"
-            run mv "$old" "$dir"
-          else
-            run mkdir -p "$(dirname "$dir")"
-            run ${git} clone -q ${repo} "$dir"
-          fi
+          run mkdir -p "$(dirname "$dir")"
+          run ${git} clone -q ${repo} "$dir"
         fi
 
         current=$(${jq} -r '.current // empty' "$prefs" 2>/dev/null || true)
