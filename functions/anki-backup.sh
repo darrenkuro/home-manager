@@ -28,7 +28,7 @@ anki-backup() {
     local src="$HOME/Library/Application Support/Anki2/Darren Kuro"
     local dst="$HOME/Library/CloudStorage/Dropbox/_backup/claude/anki"
     local newest
-    newest=$(command ls -t "$src"/backups/backup-*.colpkg 2>/dev/null | head -1)
+    newest=$(command ls -t "$src"/backups/backup-*.colpkg(N) 2>/dev/null | head -1)
     if [ -z "$newest" ]; then
         echo "anki-backup: no backups/*.colpkg in $src" >&2
         return 1
@@ -40,12 +40,16 @@ anki-backup() {
         return 0
     fi
     mkdir -p "$dst"
-    cp -p "$newest" "$dst/"
+    cp -p "$newest" "$dst/" || return 1
     # keep the latest 2 copies in Dropbox (retention D2 of the setup cleanup)
     command ls -t "$dst"/backup-*.colpkg 2>/dev/null | tail -n +3 | while IFS= read -r old; do
         /bin/rm -f "$old"
         echo "pruned : ${old##*/}"
     done
-    rsync -a --delete "$src/collection.media/" "$dst/collection.media/"
+    if [ -z "$(command ls -A "$src/collection.media" 2> /dev/null)" ]; then
+        echo "anki-backup: $src/collection.media is empty; refusing to mirror deletions" >&2
+        return 1
+    fi
+    rsync -a --delete "$src/collection.media/" "$dst/collection.media/" || return 1
     echo "done   : $(command ls "$dst"/backup-*.colpkg | wc -l | tr -d ' ') backups, $(du -sh "$dst/collection.media" | cut -f1) media"
 }
