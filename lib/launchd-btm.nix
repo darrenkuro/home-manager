@@ -22,7 +22,6 @@
         name,
         text,
         runtimeInputs ? [ ],
-        excludeShellChecks ? [ ],
         useSystemBash ? false,
     }:
         if useSystemBash
@@ -39,7 +38,7 @@
             }
         else
             pkgs.writeShellApplication {
-                inherit name runtimeInputs excludeShellChecks;
+                inherit name runtimeInputs;
                 text = ''
                     /bin/wait4path /nix/store &>/dev/null
                     ${text}
