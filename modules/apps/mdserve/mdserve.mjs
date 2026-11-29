@@ -213,6 +213,19 @@ const server = createServer(async (req, res) => {
   }
 });
 
+// One handler for the whole port search: a listen(port, cb) per attempt would
+// leave every failed attempt's callback queued to fire on the final success.
+server.on('listening', async () => {
+  const url = `http://localhost:${server.address().port}`;
+  if (singleMode) {
+    console.log(`mdserve  ${roots[0].abs}\n      →  ${url}   (Ctrl-C to stop)`);
+  } else {
+    const { list } = await scan();
+    console.log(`mdserve  ${list.length} files from ${roots.map(r => r.abs).join(', ')}\n      →  ${url}   (Ctrl-C to stop)`);
+  }
+  if (!argv.includes('--no-open')) exec(`open ${JSON.stringify(url)}`);
+});
+
 function listen(port, triesLeft) {
   server.once('error', err => {
     if (err.code === 'EADDRINUSE' && triesLeft > 0) listen(port + 1, triesLeft - 1);
@@ -221,15 +234,6 @@ function listen(port, triesLeft) {
       process.exit(1);
     }
   });
-  server.listen(port, '127.0.0.1', async () => {
-    const url = `http://localhost:${port}`;
-    if (singleMode) {
-      console.log(`mdserve  ${roots[0].abs}\n      →  ${url}   (Ctrl-C to stop)`);
-    } else {
-      const { list } = await scan();
-      console.log(`mdserve  ${list.length} files from ${roots.map(r => r.abs).join(', ')}\n      →  ${url}   (Ctrl-C to stop)`);
-    }
-    if (!argv.includes('--no-open')) exec(`open ${JSON.stringify(url)}`);
-  });
+  server.listen(port, '127.0.0.1');
 }
 listen(basePort, 10);
