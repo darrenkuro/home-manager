@@ -10,13 +10,11 @@ $directory\
 [](fg:green bg:bg3)\
 $git_branch\
 $git_status\
-$git_metrics\
 (\
 [](fg:bg3 bg:blue)\
 $git_state\
 $c\
 $rust\
-$nodejs\
 $python\
 [](fg:blue bg:bg3)\
 )\
@@ -136,12 +134,6 @@ format = '[$all_status $ahead_behind ]($style)'
 [git_state]
 style = "fg:fg1 bg:blue"
 format = '[$state($progress_current/$progress_total) ]($style)'
-
-[nodejs]
-disabled = true
-symbol = ""
-style = "bg:blue"
-format = '[[ $symbol( $version) ](fg:fg1 bg:blue)]($style)'
 
 [c]
 symbol = " "
