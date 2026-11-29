@@ -8,8 +8,8 @@ BTM controls System Settings → General → Login Items. Goal: real names and p
 2. Create `modules/services/<name>/darwin.nix` (polymarket's is the template):
 
 ```nix
-{ lib, pkgs, ... }: let
-  btm = import ../../../lib/launchd-btm.nix { inherit lib pkgs; };
+{ lib, pkgs, homeDir, ... }: let
+  btm = import ../../../lib/launchd-btm.nix { inherit lib pkgs homeDir; };
   myWrapper = btm.mkWrapper {
     name = "MyService";
     runtimeInputs = [ pkgs.mytool ];
