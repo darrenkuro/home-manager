@@ -99,8 +99,8 @@ Owned by `modules/apps/claude.nix`:
 - **Never run `re` / `sure` / `home-manager switch` / `darwin-rebuild switch` yourself** — manual-only, enforced by the `block-rebuild.sh` PreToolUse hook. Commit, then ask the user to run `! re` or `! sure`. Each build bakes its flake target into the aliases, so one wrong target (e.g. `.#mac` on the work iMac, which is `mac-work`) sticks
 - **Always `git commit` before `re`/`sure`** — flakes only see committed files (uncommitted/untracked → "path does not exist"); new files need `git add` first
 - Stage only your files (`git add <file> ...`), never `git add -A` — the tree may have unrelated dirty files
-- **Live on `main`.** Routine changes commit directly to main; short-lived branches + small PRs for refactors/experiments only. Never let daily work accumulate on a side branch (flakes build whatever is checked out, so a stale main means the repo lies about the machine)
-- Refactors: small, comprehensible steps — one logical change per PR (a plan phase with 5 sub-steps = 5 PRs); confirm scope before writing a batch of files and explain new structure in prose first — the user must be able to read every PR end-to-end. Base every PR on `main` (the user merges via the GitHub UI; stacked bases don't retarget and strand commits)
+- **Live on `main`, no PRs.** Every change, refactors included, is committed straight to `main` and pushed (decided 2026-11-29). No side branches: flakes build whatever is checked out, so a stale main means the repo lies about the machine
+- Refactors: small, comprehensible steps — one logical change per commit (a plan phase with 5 sub-steps = 5 commits); confirm scope before writing a batch of files and explain new structure in prose first — the user must be able to read every commit end-to-end
 
 ## Temporary items — remind the user
 
