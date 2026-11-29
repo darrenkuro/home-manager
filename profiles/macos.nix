@@ -48,7 +48,7 @@
             "/System/Cryptexes/App/System/Applications/Safari.app"
             "/Applications/Brave Browser.app"
             "/Applications/OmniFocus.app"
-            "/Applications/Obsidian.app"
+            "/Applications/Anki.app"
             "/Applications/Ghostty.app"
             "/Applications/Visual Studio Code.app"
             "/System/Applications/Utilities/Activity Monitor.app"
