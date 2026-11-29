@@ -39,10 +39,6 @@ in
         # Native toolchains — the personal/work split never touches tooling
         # (profiles differ only in GUI apps); only the server profile trims it.
         clang-tools # C, C++
-        cargo
-        rust-analyzer
-        rustfmt
-        clippy
         asm-lsp
         asmfmt
     ] ++
@@ -71,7 +67,12 @@ in
 
         pandoc
 
+        # Rust: macOS only, as one set (cargo and its tools need rustc beside them)
         rustc
+        cargo
+        rust-analyzer
+        rustfmt
+        clippy
         # typst — not currently needed
         ffmpeg
         poppler-utils # PDF tools
