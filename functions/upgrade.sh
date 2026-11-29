@@ -1,5 +1,5 @@
 INSTALL_TAG=(MAC)
-REQUIRED_TOOLS=(brew)
+REQUIRED_TOOLS=(brew jq)
 _check_preamble || return 0
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -81,8 +81,8 @@ upgrade() {
     local lock="${HM:-$HOME/.config/home-manager}/flake.lock"
     if [[ -f "$lock" ]]; then
         local age_days
-        age_days=$((($(date +%s) - $(stat -f %m "$lock")) / 86400))
-        printf '  %bℹ%b inputs last updated %b%d day(s) ago%b — refresh with: %bnix flake update && re%b\n' \
+        age_days=$((($(date +%s) - $(jq -r .nodes.nixpkgs.locked.lastModified "$lock")) / 86400))
+        printf '  %bℹ%b nixpkgs is %b%d day(s) old%b — refresh with: %bnix flake update && re%b\n' \
             "$_C_CYAN" "$_C_RESET" "$_C_BOLD" "$age_days" "$_C_RESET" "$_C_BOLD" "$_C_RESET"
     else
         _skip "flake.lock not found"
