@@ -29,7 +29,6 @@
         RESET = "\\u001b[0m";
 
         # ── Shell-only history paths (not needed by GUI apps) ──
-        HISTFILE = "$HOME/.local/state/bash/history";
         LESSHISTFILE = "$HOME/.local/state/less/history";
         SHELL_SESSIONS_DISABLE = "1"; # Apple's real knob: /etc/zshrc_Apple_Terminal hardcodes ${ZDOTDIR:-$HOME}/.zsh_sessions (no relocation var exists); must be exported before /etc/zshrc runs
         PYTHON_HISTORY = "$HOME/.local/state/python/history"; # requires Python 3.13+
@@ -49,6 +48,6 @@
         LPDEST = "Canon_MG3600_series";
     };
 
-    home.sessionPath = [ "$HOME/.local/bin" "$HOME/Library/pnpm" ] ++
-    lib.optionals ( tag == "mac" ) [ "/opt/homebrew/bin" ];
+    home.sessionPath = [ "$HOME/.local/bin" ] ++
+    lib.optionals ( tag == "mac" ) [ "$HOME/Library/pnpm" "/opt/homebrew/bin" ];
 }
