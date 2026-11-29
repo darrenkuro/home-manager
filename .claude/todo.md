@@ -3,7 +3,7 @@
 - [ ] BTM on the work iMac (named Login Items) — plan + risks in `.claude/architecture-btm-work.md`; boot-critical (Nix store mount daemon), needs a signing-cert decision first
 - [ ] Suppress BTM "App Background Activity" notifications — draft profile `configs/btm-notifications.mobileconfig` (`com.apple.notificationsettings` → `com.apple.btmnotificationagent` off); needs Darren: install by hand (open it, approve in System Settings > General > Device Management), confirm the banners stop (2026-11-28)
 - [ ] Dedup stale entries in Notification Settings — dry run `scripts/ncprefs-dedup.py` (read-only); 2026-11-28 run: 0 duplicate bundle-ids, 19 stale (app uninstalled: Chrome, Firefox, CleanMyMac, Pages, Numbers…), 2 moved (keep); needs Darren: approve the removals, then back up, drop them from `apps`, `defaults import`, `killall cfprefsd NotificationCenter` (2026-11-28)
-- [ ] Audit cleanup (2026-11-29): phases 0–6 done on main; merge the 4 `refactor/*` PRs, then run `re`, `sure` and the Phase 7 checks in `.claude/architecture-cleanup-2026-11.md`
+- [ ] Audit cleanup (2026-11-29): phases 0–6 done on main; run `re`, `sure` and the Phase 7 checks in `.claude/architecture-cleanup-2026-11.md`
 - [ ] Declare the remaining global keyboard shortcuts (see below)
 
 ---

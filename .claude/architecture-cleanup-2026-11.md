@@ -1,6 +1,6 @@
 # hm audit and cleanup plan (2026-11-29)
 
-Status: phases 0–6 executed 2026-11-29 on `main`; Phase 5 waits in four local `refactor/*` branches for PR approval; Phase 7 needs Darren to run `re`/`sure` and the dry runs. Audited at HEAD `33e53f1`.
+Status: phases 0–6 executed 2026-11-29 on `main` (Phase 5 pushed straight to main on Darren's go-ahead, no PRs); Phase 7 needs Darren to run `re`/`sure` and the dry runs. Audited at HEAD `33e53f1`.
 
 This file is both the issue record and the execution plan. It is written so that a model with no
 other context can execute it one step at a time. Read "Rules for the executor" before touching
