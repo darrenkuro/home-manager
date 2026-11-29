@@ -16,7 +16,12 @@ _task() { printf '  %b○%b %s' "$_C_DIM" "$_C_RESET" "$1"; }
 _done() { printf '\r\033[K  %b●%b %s\n' "$_C_GREEN" "$_C_RESET" "$1"; }
 _fail() { printf '\r\033[K  %b✗%b %s\n' "$_C_RED" "$_C_RESET" "$1"; }
 _skip() { printf '\r\033[K  %b○%b %s %b(skipped)%b\n' "$_C_YELLOW" "$_C_RESET" "$1" "$_C_DIM" "$_C_RESET"; }
+_warn() { printf '  %b▲%b %s\n' "$_C_YELLOW" "$_C_RESET" "$1"; }
 _item() { printf '    %b→%b %s\n' "$_C_DIM" "$_C_RESET" "$1"; }
+
+# Paths the backup/restore commands share (anki-backup, anki-restore, logbook-backup)
+typeset -g _BACKUP_ROOT="$HOME/Library/CloudStorage/Dropbox/_backup/claude" \
+    _ANKI_PROFILE="$HOME/Library/Application Support/Anki2/Darren Kuro"
 
 # tilde-abbreviate a path for display
 _tilde() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac }

@@ -29,11 +29,11 @@ anki-restore() {
             *) file="$arg" ;;
         esac
     done
-    local profile="$HOME/Library/Application Support/Anki2/Darren Kuro"
-    local mirror="$HOME/Library/CloudStorage/Dropbox/_backup/claude/anki"
+    local profile="$_ANKI_PROFILE"
+    local mirror="$_BACKUP_ROOT/anki"
     local stamp
     stamp=$(date +%Y-%m-%d-%H%M)
-    local safety="$HOME/Library/CloudStorage/Dropbox/_backup/claude/anki-prerestore-$stamp"
+    local safety="$_BACKUP_ROOT/anki-prerestore-$stamp"
     if [ -z "$file" ]; then
         file=$(command ls -t "$mirror"/backup-*.colpkg(N) "$profile"/backups/backup-*.colpkg(N) 2>/dev/null | head -1)
     fi

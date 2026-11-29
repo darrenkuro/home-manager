@@ -31,7 +31,7 @@ logbook-backup() {
         echo "logbook-backup: no logbook.db in \$LOGBOOK_DATA, ~/.local/share/logbook or \$DEV/logbook/data" >&2
         return 1
     fi
-    local dst="$HOME/Library/CloudStorage/Dropbox/_backup/claude/logbook"
+    local dst="$_BACKUP_ROOT/logbook"
     local day dirs=() d
     day=$(date +%F)
     for d in files sources; do [ -d "$src/$d" ] && dirs+=("$d"); done

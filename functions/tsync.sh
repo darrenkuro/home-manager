@@ -36,7 +36,6 @@ _check_preamble || return 0
 # summary) goes through _tsync_summary, which keeps one line per profile plus
 # the skipped/failed items. The full detail stays in the log.
 
-_tsync_warn() { printf '  %b▲%b %s\n' "$_C_YELLOW" "$_C_RESET" "$1"; }
 
 # _tsync_alfred [host] — commit, pull --rebase, push the Alfred bundle on this
 # Mac, or on <host> over ssh. Prints one line; returns 1 on a conflict or a
@@ -62,7 +61,7 @@ _tsync_alfred() {
         out=$(sh -c "$round" 2>&1) || rc=1
     fi
     if [ "$rc" -ne 0 ]; then
-        _tsync_warn "alfred ($label): $out"
+        _warn "alfred ($label): $out"
     elif [ "$out" = "committed 0, pulled 0, pushed 0" ]; then
         _done "alfred ($label): in sync"
     else
@@ -170,7 +169,7 @@ tsync() {
 
     if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "$peer" true 2> /dev/null; then
         printf '%s tsync: %s unreachable, skipped\n' "$(date '+%F %T')" "$peer" >> "$log"
-        _tsync_warn "$peer unreachable, nothing synced"
+        _warn "$peer unreachable, nothing synced"
         return 1
     fi
 
@@ -188,7 +187,7 @@ tsync() {
         _tsync_busy_script | ssh -o BatchMode=yes "$peer" sh -s -- "$claude" | sed "s/^/$peer: /"
     )
     if [ -n "$busy" ]; then
-        _tsync_warn "in use, nothing synced — close these, then rerun:"
+        _warn "in use, nothing synced — close these, then rerun:"
         while IFS= read -r line; do _item "$line"; done <<< "$busy"
         return 3
     fi
@@ -196,11 +195,11 @@ tsync() {
 
     # A corrupt DB would be propagated like any other change.
     if ! _tsync_db_ok; then
-        _tsync_warn "hub DB fails quick_check here (laptop), nothing synced"
+        _warn "hub DB fails quick_check here (laptop), nothing synced"
         return 3
     fi
     if ! _tsync_db_ok "$peer"; then
-        _tsync_warn "hub DB fails quick_check on $peer, nothing synced"
+        _warn "hub DB fails quick_check on $peer, nothing synced"
         return 3
     fi
     _done "hub DB checked on both Macs"
@@ -212,7 +211,7 @@ tsync() {
     _tsync_run 42tirana "${opts[@]}" || rc1=$?
     # Should never fire after the checks above; the replaced copy is in the backup.
     if ! _tsync_db_ok || ! _tsync_db_ok "$peer"; then
-        _tsync_warn "hub DB fails quick_check after the sync — the previous copy is in ~/.local/state/unison/backup"
+        _warn "hub DB fails quick_check after the sync — the previous copy is in ~/.local/state/unison/backup"
         rc1=3
     fi
     _tsync_run ambience "${opts[@]}" || rc3=$?

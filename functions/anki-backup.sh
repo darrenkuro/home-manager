@@ -25,8 +25,8 @@ anki-backup() {
             *) echo "usage: anki-backup [--dry-run]" >&2; return 2 ;;
         esac
     done
-    local src="$HOME/Library/Application Support/Anki2/Darren Kuro"
-    local dst="$HOME/Library/CloudStorage/Dropbox/_backup/claude/anki"
+    local src="$_ANKI_PROFILE"
+    local dst="$_BACKUP_ROOT/anki"
     local newest
     newest=$(command ls -t "$src"/backups/backup-*.colpkg(N) 2>/dev/null | head -1)
     if [ -z "$newest" ]; then
