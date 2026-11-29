@@ -36,8 +36,6 @@
     "nix.serverPath": "nil",
     //
     //   "python.formatting.blackPath": "$HOME/.nix-profile/bin/black",
-    "python.linting.enabled": true,
-    "python.linting.flake8Enabled": true,
     "python.analysis.typeCheckingMode": "basic",
     //   "python.defaultInterpreterPath": "$HOME/.nix-profile/bin/python3",
     //
