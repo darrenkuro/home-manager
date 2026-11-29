@@ -15,20 +15,14 @@
 }: let
     claudeConfigDir = ../../configs/claude;
 
-    # Plugins extracted as hm-managed skills (disable these in Claude Code)
-    hmManagedPlugins = [
-        "frontend-design"
-        "claude-code-setup"
-        "claude-md-management"
-        "commit-commands"
-        "skill-creator"
-    ];
-
     # Plugins with skills/ dirs to copy directly
     skillPlugins = [ "frontend-design" "claude-code-setup" "claude-md-management" "skill-creator" ];
 
     # Plugins with commands/ dirs to convert to skills format
     commandPlugins = [ "claude-md-management" "commit-commands" ];
+
+    # Plugins extracted as hm-managed skills (disable these in Claude Code)
+    hmManagedPlugins = lib.unique ( skillPlugins ++ commandPlugins );
 
     # Required plugins that must remain installed via Claude Code
     requiredPlugins = [
@@ -179,7 +173,7 @@ in
 
     # Validate Claude Code plugin configuration
     home.activation.claudePlugins = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    settings="$HOME/.config/claude/settings.json"
+    settings="${config.xdg.configHome}/claude/settings.json"
     if [ -f "$settings" ]; then
       # Plugins now managed as hm skills — warn if still enabled
       dupes=""
