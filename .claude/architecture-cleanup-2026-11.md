@@ -1,6 +1,6 @@
 # hm audit and cleanup plan (2026-11-29)
 
-Status: proposed — nothing below is implemented yet. Audited at HEAD `33e53f1`.
+Status: phases 0–6 executed 2026-11-29 on `main`; Phase 5 waits in four local `refactor/*` branches for PR approval; Phase 7 needs Darren to run `re`/`sure` and the dry runs. Audited at HEAD `33e53f1`.
 
 This file is both the issue record and the execution plan. It is written so that a model with no
 other context can execute it one step at a time. Read "Rules for the executor" before touching
@@ -654,4 +654,10 @@ One commit, `docs: fix stale comments`. Each line is a precheck and a fix.
 
 ## Execution log
 
-(Executor: one line per skipped or reverted step, with the reason.)
+- D1 decided: `pronounce` removed (fe28803). D2 decided: Alfred `oldDir` shim removed after checking the iMac (eaab808). D3 decided: server gating (dd6988f) — `hx` aliases to `nvim` there instead of gating every `hx $HM/…` alias.
+- 3.3: XDG compinit is the hm `completionInit` option; one `compinit` left in the generated `.zshrc` (checked by eval).
+- 4.15: kept mdserve's `name` field and the `/list` fetch fallback — `name` is part of the `rankResults` exercise contract, and the catch also covers a fetch race. Snippet offset on case-folding not changed.
+- 5.4 skipped: the two netusage renderers differ in widths and a PID column, so merging adds code; only the docstring was fixed.
+- 6.2 mostly skipped: README is the human page and CLAUDE.md the agent page, so overlapping summaries stay. Removed only the duplicate `/etc/zshrc` note inside README and fixed the contradictions.
+- 6.3: `.yarn` in tidy is consistent (approved when used, removed while empty); `gloc.sh` has one trap, not two. Both left alone.
+- New: `anki-backup.sh` and `anki-restore.sh` now use zsh `(N)` globs, so they join the shfmt known failures (CLAUDE.md).
