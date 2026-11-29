@@ -160,12 +160,15 @@ reregister_agent() {
     local label=$1 plist=$2 parked="$2.btm-regroup" n=0
     launchctl bootout "gui/$real_uid/$label" 2> /dev/null || true
     mv "$plist" "$parked"
+    # Ctrl-C during the wait must not leave the agent parked for good
+    trap 'mv "$parked" "$plist" 2> /dev/null' EXIT INT TERM
     # BTM drops the record within a minute or two of the plist vanishing.
     until ! sfltool dumpbtm 2> /dev/null | grep -q "Identifier: 8.$label\$" || [[ $n -ge 40 ]]; do
         sleep 3
         n=$((n + 1))
     done
     mv "$parked" "$plist"
+    trap - EXIT INT TERM
     launchctl bootstrap "gui/$real_uid" "$plist" 2> /dev/null || true
     if [[ $n -ge 40 ]]; then
         echo "  warning: BTM still lists $label after 120s; it may stay under the developer row" >&2
