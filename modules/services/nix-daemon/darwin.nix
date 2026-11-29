@@ -52,19 +52,11 @@ in
     # Take over Nix daemon management from installer for BTM integration
     launchd.daemons.nix-daemon = {
         serviceConfig = {
-            Label = "org.nixos.nix-daemon";
+            # Everything else (Label, KeepAlive, env, limits) is nix-darwin's default
             ProgramArguments = lib.mkForce [
                 "${btm.stubDir}/Nix.app/Contents/MacOS/NixDaemonStart"
             ];
-            KeepAlive = true;
             RunAtLoad = true;
-            LowPriorityIO = false;
-            ProcessType = "Standard";
-            SoftResourceLimits.NumberOfFiles = 1048576;
-            EnvironmentVariables = {
-                NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
-                OBJC_DISABLE_INITIALIZE_FORK_SAFETY = "YES";
-            };
         };
     };
 
