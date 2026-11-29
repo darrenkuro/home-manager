@@ -68,7 +68,7 @@
     specialArgsFor = m:
       hmExtraArgs
       // {
-        inherit (m) system tag profile user sshKey machine;
+        inherit (m) tag profile user sshKey machine;
         homeDir = if isDarwin m then "/Users/${m.user}" else "/home/${m.user}";
       };
 
