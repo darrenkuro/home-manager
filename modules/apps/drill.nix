@@ -7,7 +7,7 @@
     home.packages = [
         # nodejs_22 matches the pin in home.nix (24/25 uncached or broken on aarch64-darwin)
         ( pkgs.writeShellScriptBin "drill" ''
-                exec ${pkgs.nodejs_22}/bin/node --experimental-strip-types ${drill}/src/cli.ts "$@"
+                exec ${pkgs.nodejs_22}/bin/node ${drill}/src/cli.ts "$@"
             '' )
     ] ++ lib.optionals ( tag == "mac" ) [
         ( pkgs.writeShellScriptBin "logbook" ''
