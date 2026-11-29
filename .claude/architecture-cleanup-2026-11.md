@@ -660,4 +660,6 @@ One commit, `docs: fix stale comments`. Each line is a precheck and a fix.
 - 5.4 skipped: the two netusage renderers differ in widths and a PID column, so merging adds code; only the docstring was fixed.
 - 6.2 mostly skipped: README is the human page and CLAUDE.md the agent page, so overlapping summaries stay. Removed only the duplicate `/etc/zshrc` note inside README and fixed the contradictions.
 - 6.3: `.yarn` in tidy is consistent (approved when used, removed while empty); `gloc.sh` has one trap, not two. Both left alone.
+- D4: `clauded` dropped, `ccd` kept (af21bd8). D5: confirmed dead (Python extension 2025.20.1 has no `python.linting.*`, no flake8 extension) and dropped (d0bea76). D7: the whole Rust set (cargo, clippy, rustfmt, rust-analyzer) moved beside `rustc` to macOS only (aa0f275). D6: tabled, see `todo.md`.
+- Extra on request: Dock shows Anki in place of Obsidian (c19b4fc); hm `CLAUDE.md` now says commit everything straight to `main`, no PRs (1ea6fd6).
 - New: `anki-backup.sh` and `anki-restore.sh` now use zsh `(N)` globs, so they join the shfmt known failures (CLAUDE.md).

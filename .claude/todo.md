@@ -1,9 +1,11 @@
 # TODO
 
 - [ ] BTM on the work iMac (named Login Items) — plan + risks in `.claude/architecture-btm-work.md`; boot-critical (Nix store mount daemon), needs a signing-cert decision first
-- [ ] Suppress BTM "App Background Activity" notifications — draft profile `configs/btm-notifications.mobileconfig` (`com.apple.notificationsettings` → `com.apple.btmnotificationagent` off); needs Darren: install by hand (open it, approve in System Settings > General > Device Management), confirm the banners stop (2026-11-28)
+- [ ] Suppress BTM "App Background Activity" notifications — TABLED by Darren 2026-11-29. Draft profile `configs/btm-notifications.mobileconfig` (`com.apple.notificationsettings` → `com.apple.btmnotificationagent` off) lints OK; Apple's spec allows manual install on macOS; it works per Jamf/Hexnode admin reports (macOS 13–15), not documented by Apple and untested on 27.x. Tradeoff: silences every Background Items banner, including ones for login items you didn't add. To try: open it, approve in System Settings > General > Device Management, then `sure` (re-registers stubs, normally fires banners); a banner means it failed, so remove it and delete the draft
 - [ ] Dedup stale entries in Notification Settings — dry run `scripts/ncprefs-dedup.py` (read-only); 2026-11-28 run: 0 duplicate bundle-ids, 19 stale (app uninstalled: Chrome, Firefox, CleanMyMac, Pages, Numbers…), 2 moved (keep); needs Darren: approve the removals, then back up, drop them from `apps`, `defaults import`, `killall cfprefsd NotificationCenter` (2026-11-28)
-- [ ] Audit cleanup (2026-11-29): phases 0–6 done on main; run `re`, `sure` and the Phase 7 checks in `.claude/architecture-cleanup-2026-11.md`
+- [ ] Audit cleanup (2026-11-29): all code done and pushed; needs Darren to run `re` (then `upgrade --dry-run`, `tidy --dry-run`, `backup --dry-run`, `doctor`, and `rm ~/.config/.zcompdump`), `sure` (darwin.nix, nix-daemon and the Dock changed; then `nix store info`), and `re` on the iMac, ft and hetzner. Then set the plan's Status to done and move it to `.claude/_archive/` — Phase 7 of `.claude/architecture-cleanup-2026-11.md`
+- [ ] Obsidian cask: off the Dock (2026-11-29), still installed. Remove `"obsidian"` from `profiles/macos.nix`? Needs Darren: `cleanup = "zap"` also deletes its `~/Library` data (vaults already imported into Logbook)
+- [ ] Hetzner still runs `data-monitor.service` (Polymarket monitor, project parked since July) and Docker container `rooms-demo-demo-1` (seen 2026-11-29). Needs Darren: keep or stop each
 - [ ] Declare the remaining global keyboard shortcuts (see below)
 
 ---
