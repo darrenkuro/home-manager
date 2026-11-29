@@ -8,18 +8,18 @@ esac
 
 # VSCode settings, so VSCode can change it freely without nix interfering
 mkdir -p "$VSCODE_DIR"
-envsubst < "$HM/configs/vscode-settings.jsonc" > "$VSCODE_DIR/settings.json"
+cp "$HM/configs/vscode-settings.jsonc" "$VSCODE_DIR/settings.json"
 chmod u+w "$VSCODE_DIR/settings.json"
 
 # Tmux, since ft-linux needs it outside of nix
 mkdir -p "$XDG_CONFIG_HOME/tmux"
-envsubst < "$HM/configs/tmux.conf" > "$XDG_CONFIG_HOME/tmux/tmux.conf"
+cp "$HM/configs/tmux.conf" "$XDG_CONFIG_HOME/tmux/tmux.conf"
 chmod u+w "$XDG_CONFIG_HOME/tmux/tmux.conf"
 
 if [[ ${HM_NAME-} == "FT" ]]; then
     # Alacritty
     mkdir -p "$XDG_CONFIG_HOME/alacritty"
-    envsubst < "$HM/configs/alacritty.toml" > "$XDG_CONFIG_HOME/alacritty/alacritty.toml"
+    cp "$HM/configs/alacritty.toml" "$XDG_CONFIG_HOME/alacritty/alacritty.toml"
     chmod u+w "$XDG_CONFIG_HOME/alacritty/alacritty.toml"
 
     # Tmux, add default command to always use nix env

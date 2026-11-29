@@ -72,7 +72,7 @@ The darwin-store daemon (`modules/services/nix-daemon/spec.nix`) looks up the Ni
 ### Config Files — Two Strategies
 
 1. **Nix-managed symlinks** (`xdg.configFile`) — read-only configs (dprint, claude hooks/CLAUDE.md, skills); starship reads `configs/starship.toml` in place via `STARSHIP_CONFIG`
-2. **Copy-in-place** (`scripts/copy-files.sh`, `home.activation` after `writeBoundary`, `envsubst` templating) — configs writable at runtime (VSCode settings, tmux; alacritty + tmux-nix on ft)
+2. **Copy-in-place** (`scripts/copy-files.sh`, `home.activation` after `writeBoundary`) — configs writable at runtime (VSCode settings, tmux; alacritty + tmux-nix on ft)
 
 ### Claude Code Config
 

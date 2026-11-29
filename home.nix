@@ -20,7 +20,6 @@ in
     ] ++ lib.optionals ( !isServer ) [
         tokei
         rename
-        gettext # envsubst
         wakatime-cli
         dprint # Unified formatter (nix, ts, json, md, toml, python, c/cpp, shell, rust, swift)
         nil # Nix LSP
@@ -97,7 +96,7 @@ in
       '';
 
         # Copy writable configs (VSCode, tmux; alacritty + tmux-nix on ft).
-        # Server skips it: no VSCode/tmux there, and it spares the envsubst dep.
+        # Server skips it: no VSCode/tmux there, and nothing else needs a writable copy.
         writableConfigs = lib.hm.dag.entryAfter [ "writeBoundary" ]
         ( lib.optionalString ( !isServer ) ''
           HM="${config.home.homeDirectory}/.config/home-manager"
