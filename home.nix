@@ -96,6 +96,14 @@ in
           "$HOME/.cache/zsh"
       '';
 
+        # Keep student code (42tirana views, profiles, data) out of WakaTime: the file paths carry learner logins.
+        # One key only; the file itself holds the API key and stays out of the repo (docs/manual-setup.md).
+        wakatimeExclude = lib.hm.dag.entryAfter [ "xdgStateDirs" ]
+        ( lib.optionalString ( !isServer ) ''
+          run ${pkgs.wakatime-cli}/bin/wakatime-cli --config "$HOME/.local/state/wakatime/.wakatime.cfg" \
+            --config-write exclude='/Documents/42tirana/(views|profiles|resources)/'
+        '' );
+
         # Copy writable configs (VSCode, tmux; alacritty + tmux-nix on ft).
         # Server skips it: no VSCode/tmux there, and nothing else needs a writable copy.
         writableConfigs = lib.hm.dag.entryAfter [ "writeBoundary" ]
