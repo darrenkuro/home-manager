@@ -346,25 +346,32 @@ tidy() {
     # VM is already up: tidy must not boot a VM. The prune frees space inside
     # the VM; fstrim (passwordless sudo *inside* the VM, not on the host) hands
     # the freed blocks back to macOS so the sparse disk image actually shrinks.
+    # Each profile is its own VM: default (`colima` context) and grader (`colima-grader`, the student-code sandbox).
     if ! command -v colima > /dev/null 2>&1; then
         _skip "colima not installed"
-    elif ! colima status > /dev/null 2>&1; then
-        _skip "colima not running (docker prune skipped)"
     else
-        _task "docker system prune (unused images >14d, build cache)"
-        if $dry_run; then
-            _item "would run: docker system prune -af --filter until=336h"
-            _item "reclaimable now: $(docker system df --format '{{.Reclaimable}}' 2> /dev/null | head -1)"
-            _item "would run: colima ssh -- sudo fstrim -a"
-        else
-            local pruned trimmed
-            pruned=$(docker system prune -af --filter until=336h 2> /dev/null | grep -i 'reclaimed' | tail -1)
-            _done "docker pruned (${_C_DIM}${pruned:-nothing to reclaim}${_C_RESET})"
-            _task "fstrim colima disk"
-            # sync first: blocks freed moments ago aren't trimmable until ext4 commits
-            trimmed=$(colima ssh -- sh -c 'sync; sudo fstrim -av' 2> /dev/null | grep 'lima-colima' | sed -E 's/.*: ([^(]+) .*/\1/')
-            _done "colima disk trimmed (${_C_DIM}${trimmed:-0 B}${_C_RESET})"
-        fi
+        local profile ctx
+        for profile in default grader; do
+            ctx=colima; [[ $profile != default ]] && ctx="colima-$profile"
+            if ! colima status -p "$profile" > /dev/null 2>&1; then
+                _skip "colima $profile not running (docker prune skipped)"
+                continue
+            fi
+            _task "docker system prune on $profile (unused images >14d, build cache)"
+            if $dry_run; then
+                _item "would run: docker --context $ctx system prune -af --filter until=336h"
+                _item "reclaimable now: $(docker --context "$ctx" system df --format '{{.Reclaimable}}' 2> /dev/null | head -1)"
+                _item "would run: colima ssh -p $profile -- sudo fstrim -a"
+            else
+                local pruned trimmed
+                pruned=$(docker --context "$ctx" system prune -af --filter until=336h 2> /dev/null | grep -i 'reclaimed' | tail -1)
+                _done "docker pruned on $profile (${_C_DIM}${pruned:-nothing to reclaim}${_C_RESET})"
+                _task "fstrim colima $profile disk"
+                # sync first: blocks freed moments ago aren't trimmable until ext4 commits
+                trimmed=$(colima ssh -p "$profile" -- sh -c 'sync; sudo fstrim -av' 2> /dev/null | grep 'lima-colima' | sed -E 's/.*: ([^(]+) .*/\1/')
+                _done "colima $profile disk trimmed (${_C_DIM}${trimmed:-0 B}${_C_RESET})"
+            fi
+        done
     fi
 
     # ─────────────────────────────────────────────────────────────────────────

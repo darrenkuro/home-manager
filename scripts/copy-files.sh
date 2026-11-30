@@ -11,6 +11,13 @@ mkdir -p "$VSCODE_DIR"
 cp "$HM/configs/vscode-settings.jsonc" "$VSCODE_DIR/settings.json"
 chmod u+w "$VSCODE_DIR/settings.json"
 
+# Colima `grader` profile (student-code sandbox), since colima writes its config back on start
+if [[ $HM_TAG == "MAC" ]]; then
+    mkdir -p "$XDG_CONFIG_HOME/colima/grader" "$HOME/Documents/42tirana/tmp/grader"
+    cp "$HM/configs/colima-grader.yaml" "$XDG_CONFIG_HOME/colima/grader/colima.yaml"
+    chmod u+w "$XDG_CONFIG_HOME/colima/grader/colima.yaml"
+fi
+
 # Tmux, since ft-linux needs it outside of nix
 mkdir -p "$XDG_CONFIG_HOME/tmux"
 cp "$HM/configs/tmux.conf" "$XDG_CONFIG_HOME/tmux/tmux.conf"

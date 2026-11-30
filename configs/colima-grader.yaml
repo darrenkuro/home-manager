@@ -1,0 +1,53 @@
+# Colima profile `grader`: the sandbox VM for running student code (42tirana bocal `tools/sandbox`).
+# Copied in place by scripts/copy-files.sh (colima writes its config back on start). Start: colima start -p grader
+# Unlike the default profile (`mounts: []` = all of ~ read-write), this VM sees only the three mounts below.
+cpu: 4
+disk: 100
+memory: 8
+arch: aarch64
+runtime: docker
+modelRunner: ""
+hostname: grader
+kubernetes:
+  enabled: false
+  version: v1.33.4+k3s1
+  k3sArgs:
+    - --disable=traefik
+  port: 0
+# never switch the shell's docker context here: tools ask for colima-grader by name
+autoActivate: false
+network:
+  address: false
+  mode: shared
+  interface: en0
+  preferredRoute: false
+  dns: []
+  dnsHosts: {}
+  hostAddresses: false
+  gatewayAddress: null
+# no SSH agent from the Mac inside the VM
+forwardAgent: false
+docker: {}
+vmType: vz
+portForwarder: ssh
+# linux/amd64 images (the x86_64 workstations) run through Rosetta, not qemu
+rosetta: true
+binfmt: true
+nestedVirtualization: false
+mountType: virtiofs
+mountInotify: false
+cpuType: ""
+provision: []
+sshConfig: false
+sshPort: 0
+mounts:
+  - location: ~/Documents/42tirana/resources/data/repos
+    writable: false
+  - location: ~/Documents/42tirana/resources/data/exams
+    writable: false
+  - location: ~/Documents/42tirana/tmp/grader
+    writable: true
+diskImage: ""
+forceDiskImage: false
+rootDisk: 20
+env: {}
