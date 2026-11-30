@@ -23,7 +23,7 @@ This file: `~/.config/home-manager/configs/claude/CLAUDE.md` (edit, then `re` to
 
 **GitHub accounts**: `gh` default is **darrenkuro**: use it for everything, including all personal repos, issues, PRs, comments. The work account **pedago42tirana** is only for the `42pedago` and `42learners` orgs and for pulling/cloning (e.g. `42learners/<repo>`). Never create issues, PRs, comments, pushes, or repos with it elsewhere. If you switch to it (`gh auth switch -u pedago42tirana`), switch back to darrenkuro right after. Check `gh auth status` before any write.
 
-**Git**: Global gitignore at `~/.config/git/ignore` covers common patterns. Don't create per-repo `.gitignore` unless project-specific ignores are needed.
+**Git**: A repo's `.gitignore` stands on its own. The global gitignore at `~/.config/git/ignore` is a personal safety net only: a repo is shared, handed over and built by tools (CI, Docker) that never see it. When a repo has a `.gitignore`, and any repo that may be shared should, it lists every pattern from the global list that applies to that project (OS and editor files, env files, the stack's dependencies and build output) plus the project-specific ones. Never remove a line because the global list has it too. Check: `git -c core.excludesFile=/dev/null status --ignored` shows nothing untracked that should be ignored.
 
 **Backups**: Any backup file/snapshot (pre-edit undo dumps, exports, etc.) goes in `~/Library/CloudStorage/Dropbox/_backup/claude`, never scattered in the cwd or project dirs. Create the dir if missing.
 
