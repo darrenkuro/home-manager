@@ -240,8 +240,11 @@ tidy() {
     for dir in "${xcode_dirs[@]}"; do _clear_contents "$dir"; done
 
     # Delete only simulators whose runtime is no longer installed (orphans);
-    # your active/usable simulators are kept.
-    if command -v xcrun > /dev/null 2>&1; then
+    # your active/usable simulators are kept. simctl ships with Xcode itself:
+    # a Mac with only the Command Line Tools has xcrun but no simctl.
+    if ! xcrun --find simctl > /dev/null 2>&1; then
+        _skip "no Xcode on this Mac (simulator cleanup skipped)"
+    else
         _task "Removing unavailable simulators"
         if $dry_run; then
             _item "would run: xcrun simctl delete unavailable"
