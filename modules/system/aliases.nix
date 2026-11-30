@@ -71,14 +71,7 @@ in
                 remoteoff = "sudo systemsetup -setremotelogin off";
                 ytd = "yt-dlp -t mp4 --cookies-from-browser brave";
                 kotr = "nix-shell -p whisper-cpp --run 'whisper-stream -m $HOME/.local/share/whisper-cpp/ggml-large-v3-turbo.bin -l ko -tr'";
-                # On-demand tools: nothing is installed, the tool is fetched when run (`kotr` above
-                # does it through Nix). `pnpm dlx <pkg>` is the same for npm packages: it installs the
-                # package into a temporary environment in pnpm's cache ($XDG_CACHE_HOME/pnpm/dlx,
-                # reused until it expires or `tidy` clears ~/.cache), runs its command once and leaves
-                # no global install, nothing on PATH and nothing in any project. `@3` pins the major
-                # version, so each fresh fetch is the newest 3.x. A package's install scripts do not
-                # run unless named with --allow-build. Right for a CLI used a few times a year; a tool
-                # an editor, hook or script needs at once belongs in home.nix.
+                # pnpm dlx: fetch an npm CLI into pnpm's cache, run it once, install nothing
                 clasp = "pnpm dlx @google/clasp@3"; # Google Apps Script CLI; its token: $clasp_config_auth (lib/xdg-paths.nix)
             } )
 
