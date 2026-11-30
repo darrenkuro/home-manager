@@ -6,6 +6,7 @@
 - [ ] Audit cleanup — `re` done on this Mac (2026-11-29: one compinit, old `~/.config/.zcompdump` gone, `wrap-up` skill deployed). Needs Darren: `sure` (darwin.nix, nix-daemon and the Dock changed), then `nix store info`; `re` on the iMac, ft and hetzner; optionally `tidy --dry-run` then `tidy` to drop the old Claude Code binaries (2.1.185, 2.1.289). Then set the Status of `.claude/architecture-cleanup-2026-11.md` to done and move it to `.claude/_archive/` (2026-11-29)
 - [ ] Obsidian cask: off the Dock (2026-11-29), still installed. Remove `"obsidian"` from `profiles/macos.nix`? Needs Darren: `cleanup = "zap"` also deletes its `~/Library` data (vaults already imported into Logbook)
 - [ ] Hetzner still runs `data-monitor.service` (Polymarket monitor, project parked since July) and Docker container `rooms-demo-demo-1` (seen 2026-11-29). Needs Darren: keep or stop each
+- [ ] Leftovers of the `tidy` cache wipes (MacBook 2026-11-28, iMac 2026-11-30; `tidy` fixed in `f950931`): ~25 daemons on each Mac still hold deleted `Cache.db` files (harmless, list with `lsof -a -nPl -u $UID +L1`); iCloud already restarted on both. Needs Darren: restart VS Code on the iMac (cpptools lost its `.browse.VC.db`), and reboot both Macs when convenient (2026-11-30)
 - [ ] Declare the remaining global keyboard shortcuts (see below)
 
 ---
