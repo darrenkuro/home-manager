@@ -25,6 +25,8 @@ _check_preamble || return 0
 #     .config .local …) are never candidates.
 #   • Cache clears remove directory *contents*, keeping the dir itself — apps
 #     expect it to exist and regenerate only what they need.
+#   • Cache entries a running process holds open are kept (see open_paths):
+#     a cache is only safe to delete while its owner is not using it.
 # ─────────────────────────────────────────────────────────────────────────────
 tidy() {
     local dry_run=false ds_store=false arg
@@ -142,21 +144,44 @@ tidy() {
         removed=$((removed + 1))
     }
 
+    # Every path one of my processes holds open (files, cwds, mmaps), one per
+    # line with a trailing "/", snapshotted once. rm on an open
+    # file removes only its name: the owner keeps a handle to a nameless file,
+    # and macOS SQLite then fails every write (SQLITE_IOERR_VNODE) until the
+    # process restarts. Clearing ~/Library/Caches under a running cloudd stalled
+    # all iCloud sync that way for two days (2026-11-28).
+    # -nPl: no DNS/port/user lookups (0.2s instead of 5s).
+    local open_paths
+    open_paths=$(lsof -nPl -u "$UID" -Fn 2> /dev/null | sed -n 's|^n\(/.*\)|\1/|p')
+    # true if $1, or anything beneath it, is open (the trailing "/" on both
+    # sides makes one fixed-string match cover "is the file" and "is inside")
+    _in_use() { grep -qF -- "$1/" <<< "$open_paths"; }
+
     # Clear the CONTENTS of a cache dir (keep the dir), with size accounting.
+    # A top-level entry with anything open beneath it is kept whole.
     _clear_contents() {
-        local dir="$1"
+        local dir="${1:A}" # resolved: lsof reports real paths
         [[ -d "$dir" ]] || return 0
-        local kb
-        kb=$(du -sk "$dir" 2> /dev/null | cut -f1)
-        total_freed=$((total_freed + kb))
         _task "$(_tilde "$dir")"
+        if [[ -z "$open_paths" ]]; then
+            _fail "$(_tilde "$dir") not cleared (lsof listed no open files, so in-use entries are unknown)"
+            return 0
+        fi
+        local entry kb=0 kept=0 note=""
+        local -a doomed
+        # (ND): include dotfiles, and expand to nothing on an empty dir instead of
+        # aborting with zsh's "no matches found" (a glob error, not an rm error)
+        for entry in "${dir:?}"/*(ND); do
+            if _in_use "$entry"; then kept=$((kept + 1)); else doomed+=("$entry"); fi
+        done
+        ((${#doomed})) && kb=$(du -skc "${doomed[@]}" 2> /dev/null | tail -1 | cut -f1)
+        total_freed=$((total_freed + kb))
+        ((kept)) && note=", kept $kept in use"
         if $dry_run; then
-            _item "would free ~$((kb / 1024))MB"
+            _item "would free ~$((kb / 1024))MB$note"
         else
-            # (ND): include dotfiles, and expand to nothing on an empty dir instead of
-            # aborting with zsh's "no matches found" (a glob error, not an rm error)
-            /bin/rm -rf "${dir:?}"/*(ND) 2> /dev/null
-            _done "$(_tilde "$dir") (${_C_DIM}~$((kb / 1024))MB${_C_RESET})"
+            ((${#doomed})) && /bin/rm -rf "${doomed[@]}" 2> /dev/null
+            _done "$(_tilde "$dir") (${_C_DIM}~$((kb / 1024))MB$note${_C_RESET})"
         fi
     }
 
