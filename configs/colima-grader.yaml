@@ -1,6 +1,6 @@
 # Colima profile `grader`: the sandbox VM for running student code (42tirana bocal `tools/sandbox`).
 # Copied in place by scripts/copy-files.sh (colima writes its config back on start). Start: colima start -p grader
-# Unlike the default profile (`mounts: []` = all of ~ read-write), this VM sees only the three mounts below.
+# Unlike the default profile (`mounts: []` = all of ~ read-write), this VM sees only the mounts below.
 cpu: 4
 disk: 100
 memory: 8
@@ -44,6 +44,9 @@ mounts:
   - location: ~/Documents/42tirana/resources/data/repos
     writable: false
   - location: ~/Documents/42tirana/resources/data/exams
+    writable: false
+  # 42's curriculum (subjects, reference solutions, exam-content): what review tools and graders compare against
+  - location: ~/Documents/42tirana/resources/pedago
     writable: false
   - location: ~/Documents/42tirana/tmp/grader
     writable: true
