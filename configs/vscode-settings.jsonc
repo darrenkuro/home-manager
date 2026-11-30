@@ -24,6 +24,9 @@
     "extensions.autoCheckUpdates": false,
     "extensions.autoUpdate": "off",
     "extensions.ignoreRecommendations": true,
+    "files.associations": {
+        "*.gs": "javascript" // Google Apps Script
+    },
     "files.autoSave": "onFocusChange",
     "files.insertFinalNewline": true,
     "files.trimTrailingWhitespace": true,
