@@ -42,6 +42,7 @@ in
             root = ssh://work/${homeDir}/Documents/42tirana
             ${common}
             ignore = Path tmp
+            ignore = Path views
             ignore = Name node_modules
             ignore = Name .venv
             ignore = Name .next
