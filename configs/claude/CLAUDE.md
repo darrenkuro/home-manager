@@ -4,13 +4,13 @@ This file: `~/.config/home-manager/configs/claude/CLAUDE.md` (edit, then `re` to
 
 ## Environment
 
-**Package manager**: pnpm (not npm)
+**Package manager**: pnpm (not npm); on-demand npm CLIs run with `pnpm dlx <pkg>`, never `npx`
 
 **Tool installation**: Never install tools without permission. Use `nix-shell -p <pkg>` or `nix run nixpkgs#<pkg>` for one-off needs.
 
 ### Tool overrides (these override ANY skill or other context that says otherwise)
 
-- `defuddle` is NOT globally installed: always `npx defuddle`, never bare `defuddle` — even when a skill says `defuddle parse`.
+- `defuddle` is NOT globally installed: always `pnpm dlx defuddle`, never bare `defuddle` — even when a skill says `defuddle parse`.
 - `sed` is GNU sed (Nix, first on PATH on every Mac), not BSD: in-place is `sed -i 's/…/…/' file` with no `''` — `sed -i '' …` takes `''` as the script and fails with "can't read s/…: No such file or directory". `/usr/bin/sed` is the BSD one if ever needed.
 
 **Python**: System Python is Nix-managed. Always use `python3 -m venv /tmp/<name>_env`.
