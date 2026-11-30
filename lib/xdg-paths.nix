@@ -39,6 +39,7 @@
     DOTNET_CLI_TELEMETRY_OPTOUT = "1";
     MPLCONFIGDIR = "${home}/.config/matplotlib";
     PKUSEG_HOME = "${home}/.local/share/pkuseg"; # spaCy Chinese segmentation models
+    clasp_config_auth = "${home}/.config/google/clasprc.json"; # clasp (Apps Script CLI) login token, beside the service-account key; lowercase is clasp's own spelling
 
     # ── Tools ──
     PNPM_HOME = "${home}/Library/pnpm";
