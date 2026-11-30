@@ -11,6 +11,7 @@
         "github.github-vscode-theme" # workbench.colorTheme
         "jnoortheen.nix-ide"
         "liviuschera.noctis"
+        "matthewpi.caddyfile-support" # Caddyfile: highlighting, completion, formatting
         "mikestead.dotenv"
         "ms-python.debugpy"
         "ms-python.python"
