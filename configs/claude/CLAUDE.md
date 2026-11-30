@@ -56,6 +56,7 @@ Use global `~/.config/claude/` only when not in a project context.
 - **Simplicity**: Minimal code, minimal changes
 - **No laziness**: Find root causes, no temporary fixes
 - **Research before guessing**: Verify uncertain claims online
+- **Concise by default**: answers, explanations and code comments aim for one line; go long only when asked for verbose, comprehensive or full details
 
 ### Spelling (everything)
 
