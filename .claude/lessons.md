@@ -31,6 +31,8 @@ Unlike daemons, removed `launchd.user.agents` stay loaded with their plists in p
 
 Killing `pboard` mid-transfer wedges the local `useractivityd`: it stops hearing the other Mac's "pboard available" advertisements and stops advertising local copies, while Handoff itself keeps working (2026-11-02, both directions dead for 25 min). Fix: `killall useractivityd` on the broken Mac (it respawns; ~10 s to recover). Diagnose: `/usr/bin/log show --last 30m --predicate 'process == "useractivityd" AND category == "pasteboard-server"'` — healthy shows `Received pboard available advertisement` / `Types Requested from remote`. sharingd's `Unable to decrypt activity level … -6727` is unrelated noise.
 
+It also wedges with no `pboard` kill (2026-12-04): the iMac's `useractivityd`, up since 15 Nov, logged its own copies (`Got type update from client`) but the MacBook never got `Received pboard available advertisement`, while MacBook → iMac and Handoff adverts worked. One direction dead = the daemon on the copying side. `clipreset` (`functions/clipreset.sh`) restarts it on this Mac and on `work` over ssh; a copy 10 s later went through both ways.
+
 ## writeTextFile wrappers need `destination = "/bin/${name}"`
 
 `mkStubInstall` expects `${drv}/bin/${name}` (the `writeShellApplication` layout); bare `writeTextFile` outputs to `$out` directly.
