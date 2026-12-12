@@ -32,6 +32,8 @@ in
             [ ./modules/services/nix-daemon/darwin.nix ]
         else
             [ ./modules/services/nix-daemon/store-mount.nix ] )
+    # 42 Tirana pull (refresh, clone, check): parked until the schedule is picked (2026-12-12).
+    # ++ lib.optional selected.alwaysOn ./modules/services/tirana-pull/darwin.nix
     # Locations API → sheet archive (the API keeps only days of history).
      ++ lib.optional selected.alwaysOn ./modules/services/locations-archive/darwin.nix;
 
