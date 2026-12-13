@@ -3,11 +3,11 @@
     "bocal": {
       "flake": false,
       "locked": {
-        "lastModified": 1797178484,
-        "narHash": "sha256-9z8NHhO2RgUFUnou67gLTSMmshKvBFqSRD+lLWCKngM=",
+        "lastModified": 1797191596,
+        "narHash": "sha256-+OrIIUavbmD6ybteP7PsL6hgI797cXJjkM5eTs2pNrA=",
         "ref": "refs/heads/main",
-        "rev": "e9fff5ead0ee20c5bd1a49e17beb3426d8b83593",
-        "revCount": 285,
+        "rev": "117517ffda746e8adbe147ed0519763529a2a956",
+        "revCount": 293,
         "type": "git",
         "url": "ssh://git@github.com/darrenkuro/42tirana-bocal"
       },
@@ -19,11 +19,11 @@
     "claude-config": {
       "flake": false,
       "locked": {
-        "lastModified": 1797163935,
-        "narHash": "sha256-PLPU3IPt/DKEkcC76PlR1DMzC84PjuoxuxJM7TA1p0E=",
+        "lastModified": 1797195171,
+        "narHash": "sha256-s/MRgAA6k8rAC604W1wWwK8Jeq3nIR4P0RN5mo+vJmE=",
         "ref": "refs/heads/main",
-        "rev": "c49cd99a0773941ea1955b1d6bf23661a4ad0233",
-        "revCount": 212,
+        "rev": "c177c80ef08cc195e6f568547e46e85095539a81",
+        "revCount": 213,
         "type": "git",
         "url": "ssh://git@github.com/darrenkuro/claude-config"
       },
