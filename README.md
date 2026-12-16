@@ -108,8 +108,8 @@ sudo -v && sudo nix --extra-experimental-features "nix-command flakes" run nix-d
 # 3. After initial setup, use the alias for updates
 re
 
-# 4. Update flake inputs
-nix flake update
+# 4. Update Homebrew, Claude Code and every flake input, then activate with step 3
+upgrade
 ```
 
 ### Work macOS
@@ -191,7 +191,7 @@ git commit -m "Bump obsidian-skills to latest"
 re   # or sure, depending on what changed
 ```
 
-Use `nix flake update` only when you want to refresh **all** inputs (nixpkgs, home-manager, plus every `flake = false` source tree). For routine tool updates, `nix flake update <name>` is faster and produces a smaller diff.
+`upgrade` refreshes **all** inputs (nixpkgs, home-manager, plus every `flake = false` source tree) through `scripts/bump-own.sh --upstream`: it builds the new lock on this machine before committing and pushing it, and restores `flake.lock` when the build fails. For one tool, `nix flake update <name>` is faster and produces a smaller diff.
 
 ### Linux (rootless, 42 school)
 

@@ -1,12 +1,13 @@
 INSTALL_TAG=(MAC)
-REQUIRED_TOOLS=(brew jq)
+REQUIRED_TOOLS=(brew jq nix)
 _check_preamble || return 0
 
 # ─────────────────────────────────────────────────────────────────────────────
 # upgrade — the network half split out of `tidy`: brew update + upgrade,
-# `claude update`, plus a report-only Nix inputs reminder. Never mutates the hm repo (nix flake
-# update changes flake.lock, which needs a commit — that stays manual). The
-# Alfred prefs repo is synced by `tsync`, not here.
+# `claude update`, and every flake input (nixpkgs, …) through
+# `scripts/bump-own.sh --upstream`, which commits and pushes flake.lock, the
+# only file of the hm repo this touches. It fetches and builds; `re` or `sure`
+# activates. The Alfred prefs repo is synced by `tsync`, not here.
 #
 #   upgrade            update + upgrade everything
 #   upgrade --dry-run  (or -n) show what would be upgraded, change nothing
@@ -20,7 +21,10 @@ upgrade() {
     case "${1:-}" in
         "") ;;
         --dry-run | -n) dry_run=true ;;
-        *) echo "usage: upgrade [--dry-run]" >&2; return 2 ;;
+        *)
+            echo "usage: upgrade [--dry-run]" >&2
+            return 2
+            ;;
     esac
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -72,20 +76,34 @@ upgrade() {
     fi
 
     # ─────────────────────────────────────────────────────────────────────────
-    # 3. Nix inputs — report-only. `nix flake update` rewrites flake.lock in
-    #    the hm repo and needs a commit before `re`, so it stays a manual step;
-    #    this just surfaces how stale the inputs are.
+    # 3. Nix inputs — scripts/bump-own.sh --upstream: pull, `nix flake update`,
+    #    build this machine's configuration with the new lock, then commit and
+    #    push flake.lock (restored instead when the build fails). Nothing is
+    #    activated here.
     # ─────────────────────────────────────────────────────────────────────────
     _header "Nix flake inputs"
 
-    local lock="${HM:-$HOME/.config/home-manager}/flake.lock"
-    if [[ -f "$lock" ]]; then
+    local hm="${HM:-$HOME/.config/home-manager}"
+    local lock="$hm/flake.lock"
+    if [[ ! -f "$lock" ]]; then
+        _skip "flake.lock not found"
+    elif $dry_run; then
         local age_days
         age_days=$((($(date +%s) - $(jq -r .nodes.nixpkgs.locked.lastModified "$lock")) / 86400))
-        printf '  %bℹ%b nixpkgs is %b%d day(s) old%b — refresh with: %bnix flake update && re%b\n' \
-            "$_C_CYAN" "$_C_RESET" "$_C_BOLD" "$age_days" "$_C_RESET" "$_C_BOLD" "$_C_RESET"
+        _item "nixpkgs is $age_days day(s) old"
+        _item "would run: scripts/bump-own.sh --upstream"
     else
-        _skip "flake.lock not found"
+        local before
+        before=$(< "$lock")
+        # the private inputs are fetched over ssh: load keychain-stored keys, as `re` does
+        ssh-add --apple-load-keychain -q 2> /dev/null
+        if ! "$hm/scripts/bump-own.sh" --upstream; then
+            _fail "Inputs not updated (flake.lock unchanged)"
+        elif [[ "$(< "$lock")" == "$before" ]]; then
+            _skip "Inputs already up to date"
+        else
+            _done "Inputs updated and built: run \`re\` (or \`sure\`) to activate"
+        fi
     fi
 
     printf '\n%b✓%b %bUpgrade complete%b %b— run `tidy` to reclaim old kegs%b\n\n' \

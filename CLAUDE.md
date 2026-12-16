@@ -23,7 +23,8 @@ sure    # mac: full darwin-rebuild (sudo) + btm-patch-nix.sh (personal only)
 # First-time install (mac; use #mac-work on the work iMac):
 sudo -v && sudo nix --extra-experimental-features "nix-command flakes" run nix-darwin -- switch --flake ~/.config/home-manager#mac && sudo ~/.config/home-manager/scripts/btm-patch-nix.sh && exec zsh
 
-nix flake update                          # bump upstream inputs (manual)
+upgrade                                   # mac: brew, claude, and every flake input (scripts/bump-own.sh --upstream: update, build, commit + push flake.lock); then `re`
+nix flake update                          # linux: bump upstream inputs by hand, commit flake.lock
 dprint fmt <files>                        # every language in dprint.json
 shellcheck functions/*.sh scripts/*.sh
 nix-collect-garbage -d
