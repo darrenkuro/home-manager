@@ -3,11 +3,11 @@
     "bocal": {
       "flake": false,
       "locked": {
-        "lastModified": 1797191596,
-        "narHash": "sha256-+OrIIUavbmD6ybteP7PsL6hgI797cXJjkM5eTs2pNrA=",
+        "lastModified": 1797412649,
+        "narHash": "sha256-V+vHe1FxL5L/VPSLNAsZ6suTMwdmYbZ8Brqo3VhyUbQ=",
         "ref": "refs/heads/main",
-        "rev": "117517ffda746e8adbe147ed0519763529a2a956",
-        "revCount": 293,
+        "rev": "eb7de935e7b5672f7bffe2b203747cd17a23c8f3",
+        "revCount": 324,
         "type": "git",
         "url": "ssh://git@github.com/darrenkuro/42tirana-bocal"
       },
