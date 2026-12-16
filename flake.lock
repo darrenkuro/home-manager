@@ -123,11 +123,11 @@
     "obsidian-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1789483437,
-        "narHash": "sha256-kyH07EVmwIEC/q6i91Kz8mPE78j9ITga2NZUpU1+nHU=",
+        "lastModified": 1797270654,
+        "narHash": "sha256-Xk2U/52txz+Yei9IW0Uv24PmZIDKpasWYjt/bURRzKs=",
         "owner": "kepano",
         "repo": "obsidian-skills",
-        "rev": "3ccff5338ea700537839b21900aa5358a0402c98",
+        "rev": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
         "type": "github"
       },
       "original": {

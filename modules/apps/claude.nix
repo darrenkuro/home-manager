@@ -121,7 +121,7 @@
             ( claude-config + "/skills" )
             ( bocal + "/.claude/skills" )
             officialSkills
-            ( obsidian-skills + "/skills" )
+            ( obsidian-skills + "/plugins/obsidian/skills" )
             ( remotion-skills + "/skills" )
         ];
     };
