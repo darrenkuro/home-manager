@@ -64,6 +64,10 @@ in
                 # Campus Slack bot (42admin skill, from bocal): `slack lookup <login>`,
                 # `slack send --to <login> --text - < msg.txt [--dry-run]`
                 slack = "$HOME/.config/claude/skills/42admin/scripts/slack";
+                # Every 42admin command behind one name: `ft review-case open <attempt>`,
+                # `ft pull`, `ft view …`; bare `ft` lists them. One alias and not the
+                # folder on PATH: its `pull`, `view` and `doctor` would shadow other commands
+                ft = "$HOME/.config/claude/skills/42admin/scripts/ft";
                 # `mdserve` is installed as a real binary via modules/apps/mdserve.nix
                 # `netusage` is installed as a real binary via modules/apps/netusage.nix
                 nu = "netusage"; # short form
