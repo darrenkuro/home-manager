@@ -108,7 +108,7 @@ sudo -v && sudo nix --extra-experimental-features "nix-command flakes" run nix-d
 # 3. After initial setup, use the alias for updates
 re
 
-# 4. Update Homebrew, Claude Code and every flake input, then activate with step 3
+# 4. Update Homebrew, Claude Code and every flake input; activates like step 3 when the inputs changed
 upgrade
 ```
 

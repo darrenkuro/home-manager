@@ -6,10 +6,12 @@ _check_preamble || return 0
 # upgrade — the network half split out of `tidy`: brew update + upgrade,
 # `claude update`, and every flake input (nixpkgs, …) through
 # `scripts/bump-own.sh --upstream`, which commits and pushes flake.lock, the
-# only file of the hm repo this touches. It fetches and builds; `re` or `sure`
-# activates. The Alfred prefs repo is synced by `tsync`, not here.
+# only file of the hm repo this touches. When the inputs changed it ends by
+# running the `re` alias, so the new packages are live in the shell that
+# follows; system-level parts (nix-darwin, casks) still wait for `sure`. The
+# Alfred prefs repo is synced by `tsync`, not here.
 #
-#   upgrade            update + upgrade everything
+#   upgrade            update + upgrade everything, then activate
 #   upgrade --dry-run  (or -n) show what would be upgraded, change nothing
 #
 # Siblings: `tidy` (local disk reclaim — run it after to drop the old kegs an
@@ -78,20 +80,20 @@ upgrade() {
     # ─────────────────────────────────────────────────────────────────────────
     # 3. Nix inputs — scripts/bump-own.sh --upstream: pull, `nix flake update`,
     #    build this machine's configuration with the new lock, then commit and
-    #    push flake.lock (restored instead when the build fails). Nothing is
-    #    activated here.
+    #    push flake.lock (restored instead when the build fails).
     # ─────────────────────────────────────────────────────────────────────────
     _header "Nix flake inputs"
 
     local hm="${HM:-$HOME/.config/home-manager}"
     local lock="$hm/flake.lock"
+    local activate=false
     if [[ ! -f "$lock" ]]; then
         _skip "flake.lock not found"
     elif $dry_run; then
         local age_days
         age_days=$((($(date +%s) - $(jq -r .nodes.nixpkgs.locked.lastModified "$lock")) / 86400))
         _item "nixpkgs is $age_days day(s) old"
-        _item "would run: scripts/bump-own.sh --upstream"
+        _item "would run: scripts/bump-own.sh --upstream, then \`re\` if the inputs changed"
     else
         local before
         before=$(< "$lock")
@@ -102,10 +104,25 @@ upgrade() {
         elif [[ "$(< "$lock")" == "$before" ]]; then
             _skip "Inputs already up to date"
         else
-            _done "Inputs updated and built: run \`re\` (or \`sure\`) to activate"
+            _done "Inputs updated and built"
+            activate=true
         fi
     fi
 
     printf '\n%b✓%b %bUpgrade complete%b %b— run `tidy` to reclaim old kegs%b\n\n' \
         "$_C_GREEN" "$_C_RESET" "$_C_BOLD" "$_C_RESET" "$_C_DIM" "$_C_RESET"
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # 4. Activate — the `re` alias itself (modules/system/aliases.nix), never a
+    #    copy of its command: the flake target stays the one the last rebuild
+    #    baked in. Last step: `re` ends by replacing this shell.
+    # ─────────────────────────────────────────────────────────────────────────
+    if $activate; then
+        _header "Activating (re)"
+        if [[ -n "${aliases[re]:-}" ]]; then
+            eval "${aliases[re]}"
+        else
+            _warn "no \`re\` alias in this shell: run it yourself to activate"
+        fi
+    fi
 }

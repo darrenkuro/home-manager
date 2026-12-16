@@ -23,7 +23,7 @@ sure    # mac: full darwin-rebuild (sudo) + btm-patch-nix.sh (personal only)
 # First-time install (mac; use #mac-work on the work iMac):
 sudo -v && sudo nix --extra-experimental-features "nix-command flakes" run nix-darwin -- switch --flake ~/.config/home-manager#mac && sudo ~/.config/home-manager/scripts/btm-patch-nix.sh && exec zsh
 
-upgrade                                   # mac: brew, claude, and every flake input (scripts/bump-own.sh --upstream: update, build, commit + push flake.lock); then `re`
+upgrade                                   # mac: brew, claude, and every flake input (scripts/bump-own.sh --upstream: update, build, commit + push flake.lock), then runs `re` itself when the inputs changed
 nix flake update                          # linux: bump upstream inputs by hand, commit flake.lock
 dprint fmt <files>                        # every language in dprint.json
 shellcheck functions/*.sh scripts/*.sh
@@ -97,7 +97,7 @@ Owned by `modules/apps/claude.nix`:
 
 ## Workflow
 
-- **Never run `re` / `sure` / `home-manager switch` / `darwin-rebuild switch` yourself** — manual-only, enforced by the `block-rebuild.sh` PreToolUse hook. Commit, then ask the user to run `! re` or `! sure`. Each build bakes its flake target into the aliases, so one wrong target (e.g. `.#mac` on the work iMac, which is `mac-work`) sticks
+- **Never run `re` / `sure` / `upgrade` (it ends in `re`) / `home-manager switch` / `darwin-rebuild switch` yourself** — manual-only, enforced by the `block-rebuild.sh` PreToolUse hook. Commit, then ask the user to run `! re` or `! sure`. Each build bakes its flake target into the aliases, so one wrong target (e.g. `.#mac` on the work iMac, which is `mac-work`) sticks
 - **Always `git commit` before `re`/`sure`** — flakes only see committed files (uncommitted/untracked → "path does not exist"); new files need `git add` first
 - Stage only your files (`git add <file> ...`), never `git add -A` — the tree may have unrelated dirty files
 - **Live on `main`, no PRs.** Every change, refactors included, is committed straight to `main` and pushed (decided 2026-11-29). No side branches: flakes build whatever is checked out, so a stale main means the repo lies about the machine
