@@ -46,16 +46,16 @@ in
         tmux # 3.7+ (Claude Code rendering fix); was brew until nixpkgs caught up
         blueutil # Bluetooth CLI (macOS has none); `btreset` cycles the radio, on the iMac over ssh
 
-        nodejs_22 # LTS; nodejs_latest (v25) fails to build, nodejs_24 not cached for aarch64-darwin
+        nodejs_22 # pinned: logbook's better-sqlite3 is compiled per Node major. Bump by hand (here + drill, mdserve, polymarket), then `pnpm rebuild better-sqlite3` in logbook on each Mac
         typescript
         typescript-language-server
 
         pyright # Python LSP (Claude pyright-lsp plugin needs pyright-langserver)
         ruff # Python linter LSP (helix pairs it with pyright; also dprint's py formatter engine)
 
-        python313
-        python313Packages.pip
-        python313Packages.virtualenv
+        python3 # the nixpkgs default, so `upgrade` moves it
+        python3Packages.pip
+        python3Packages.virtualenv
 
         darwin.trash # Replace rm (safer)
 
