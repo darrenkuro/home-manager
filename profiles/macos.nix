@@ -18,7 +18,7 @@
             "font-hack-nerd-font" # editor.fontFamily in configs/vscode-settings.jsonc
             "ghostty"
             "nordvpn"
-            "notion"
+            # "notion" # parked 2026-12-16 (used in the browser only, so its links open there). cleanup = "zap" removes the app and its data when unlisted.
             "obs"
             "obsidian"
             "sf-symbols"
