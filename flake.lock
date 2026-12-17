@@ -3,11 +3,11 @@
     "bocal": {
       "flake": false,
       "locked": {
-        "lastModified": 1797412649,
-        "narHash": "sha256-V+vHe1FxL5L/VPSLNAsZ6suTMwdmYbZ8Brqo3VhyUbQ=",
+        "lastModified": 1797512515,
+        "narHash": "sha256-sxvJuVwvnbXTCivFnBXv+my2Hvc0pvdXOdGBGmS4uhg=",
         "ref": "refs/heads/main",
-        "rev": "eb7de935e7b5672f7bffe2b203747cd17a23c8f3",
-        "revCount": 324,
+        "rev": "685b0c057951632b66b1286f86b3df5494f6b8b8",
+        "revCount": 336,
         "type": "git",
         "url": "ssh://git@github.com/darrenkuro/42tirana-bocal"
       },
@@ -35,11 +35,11 @@
     "claude-plugins-official": {
       "flake": false,
       "locked": {
-        "lastModified": 1797364728,
-        "narHash": "sha256-9yB97NWDmq3i59svr3TaY/gHg0O2jiHkxL2Zwht/c7k=",
+        "lastModified": 1797442515,
+        "narHash": "sha256-IYhim1zZ51UyX1V6xh3IO+0Sb1Tnh3kYG3VgPkxyTWY=",
         "owner": "anthropics",
         "repo": "claude-plugins-official",
-        "rev": "2495147df4e7bba2ecf3365c8ddd2a5e0e3bf7c5",
+        "rev": "03ee161f621d745fa84a4b88e935cebdbf446fd3",
         "type": "github"
       },
       "original": {
@@ -91,11 +91,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797294600,
-        "narHash": "sha256-7KdsVYT/7OLM3q+UHeRBkc1SDps+5JZVy4s41kUjAI4=",
+        "lastModified": 1797468427,
+        "narHash": "sha256-HVb6hf9ZKZqFM4t+FsRSGw7o5kDUiDBu3b0m8f62pRc=",
         "owner": "nix-darwin",
         "repo": "nix-darwin",
-        "rev": "ae70586711ad0be3f5a17b542809c9bc190f207a",
+        "rev": "6243c96409db44b509eb82bd0fefb04944c30bea",
         "type": "github"
       },
       "original": {
