@@ -11,7 +11,7 @@
 # from home.nix on `tag == "mac"`.
 { pkgs, ... }: {
     home.packages = [
-        # nodejs_22 matches the pin in home.nix (24/25 uncached or broken on aarch64-darwin)
+        # nodejs_22 matches the pin in home.nix (reason there)
         ( pkgs.writeShellScriptBin "mdserve" ''
                 exec ${pkgs.nodejs_22}/bin/node ${./mdserve}/mdserve.mjs "$@"
             '' )
