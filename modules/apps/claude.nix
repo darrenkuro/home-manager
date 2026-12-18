@@ -115,14 +115,25 @@
     # update`); anything we'd customise is a separate skill in claude-config,
     # never a vendored fork. A same-named dir in claude-config still shadows.
     # bocal is the 42 Tirana staff toolkit (42admin skill) in its own hand-over-able repo.
+    #
+    # Obsidian is retired (Logbook is the store), so only the upstream skills named
+    # here are loaded; add a name to bring another one back.
+    obsidianSkillNames = [ "defuddle" ];
+    obsidianSkills = pkgs.runCommand "claude-obsidian-skills" { } ''
+    mkdir -p $out
+    ${lib.concatMapStringsSep "\n"
+    ( s: "cp -r ${obsidian-skills}/plugins/obsidian/skills/${s} $out/" ) obsidianSkillNames}
+  '';
+
     mergedSkills = pkgs.symlinkJoin {
         name = "claude-config-skills-merged";
         paths = [
             ( claude-config + "/skills" )
             ( bocal + "/.claude/skills" )
             officialSkills
-            ( obsidian-skills + "/plugins/obsidian/skills" )
-            ( remotion-skills + "/skills" )
+            obsidianSkills
+            # Parked 2026-12-18 (no video work since 2026-06): uncomment to load the remotion-* skills.
+            # ( remotion-skills + "/skills" )
         ];
     };
 in
