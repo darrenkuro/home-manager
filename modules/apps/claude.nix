@@ -8,7 +8,7 @@
     profile,
     claude-plugins-official,
     obsidian-skills,
-    remotion-skills,
+    # remotion-skills, # parked with its `paths` entry in mergedSkills below
     claude-config,
     bocal,
     ...
@@ -132,7 +132,8 @@
             ( bocal + "/.claude/skills" )
             officialSkills
             obsidianSkills
-            # Parked 2026-12-18 (no video work since 2026-06): uncomment to load the remotion-* skills.
+            # Parked 2026-12-18 (no video work since 2026-06): to load the remotion-* skills again,
+            # uncomment this entry and the `remotion-skills` argument at the top.
             # ( remotion-skills + "/skills" )
         ];
     };

@@ -80,7 +80,7 @@ Owned by `modules/apps/claude.nix`:
 
 - binary — native installer, outside Nix and brew (`claudeInstall` bootstraps it once); its auto-updater is off, so `upgrade` runs `claude update` and `tidy` prunes old versions
 - `CLAUDE.md` — symlinked from `configs/claude/`
-- `skills/`, `hooks/` — merged from flake inputs (`claude-config`, `bocal` (42admin), `claude-plugins-official`, `obsidian-skills`, `remotion-skills`) via `symlinkJoin`
+- `skills/`, `hooks/` — merged from flake inputs (`claude-config`, `bocal` (42admin), `claude-plugins-official`, `obsidian-skills` (only the names in `obsidianSkillNames`), `remotion-skills` (parked, commented out)) via `symlinkJoin` (`modules/apps/claude.nix`)
 - `settings.json` — Claude-owned (writable); activation `jq`-merges hm's `hooks`, `env.DISABLE_AUTOUPDATER` (binary only — `env.FORCE_AUTOUPDATE_PLUGINS` keeps plugins updating), `cleanupPeriodDays`, auto-installs required plugins and warns about plugin drift
 
 ### Key Environment Variables (`modules/system/env.nix`)
