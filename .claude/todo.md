@@ -31,9 +31,9 @@ Extend the `modules/system/tiling-hotkeys.nix` pattern (per-id `defaults write -
 
 ## Anki
 
-Decided 2026-11-27 (tasks/2026-11-anki-setup): Anki stays out of hm except two shell functions, `anki-backup` (run by
+Decided 2026-11-27 (`.claude/_archive/architecture-anki-setup.md`): Anki stays out of hm except two shell functions, `anki-backup` (run by
 hand) and `anki-restore`. The 2026-06-18 copy-in-place add-on draft is superseded (hm `programs.anki` and nixpkgs add-ons
 lock the Add-ons dialog and fight Anki's updater; note types live in logbook/anki/models, pushed by `logbook sync anki --models`).
 
 - [ ] recurring task "run backup" (monthly; umbrella over `anki-backup`, `logbook-backup`, tasks/2026-11-setup-cleanup Area G) once Logbook's task CLI is the place for it (2026-11-27)
-- [ ] `anki-restore`: decide if a `--profile` flag is worth it (it targets the live profile only; a decompressed backup was verified to open in scratch 2026-11-27); from tasks/2026-11-anki-setup, folded in 2026-12-19 — needs Darren (2026-12-19)
+- [ ] `anki-restore`: decide if a `--profile` flag is worth it (it targets the live profile only; a decompressed backup was verified to open in scratch 2026-11-27); from the anki-setup task, folded in 2026-12-19 — needs Darren (2026-12-19)

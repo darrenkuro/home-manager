@@ -18,7 +18,7 @@ _check_preamble || return 0
 # backups carry no media: the Dropbox mirror from `anki-backup` supplies it.
 # After the restore Anki asks for a sync direction: Upload (this Mac wins) when
 # AnkiWeb was the broken side, Download otherwise; then sync the phone.
-# Design: tasks/2026-11-anki-setup (architecture-anki-setup.md).
+# Design: hm `.claude/_archive/architecture-anki-setup.md`.
 # ─────────────────────────────────────────────────────────────────────────────
 anki-restore() {
     local go=false file="" arg

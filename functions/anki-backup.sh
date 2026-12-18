@@ -15,7 +15,7 @@ _check_preamble || return 0
 # while open and on close, so copying one is safe while Anki runs; AnkiConnect's
 # exportPackage forces a one-way AnkiWeb sync. The automatic backups carry no
 # media, hence the rsync. The live collection.anki2 is never touched.
-# Restore: `anki-restore`. Design: tasks/2026-11-anki-setup (architecture-anki-setup.md).
+# Restore: `anki-restore`. Design: hm `.claude/_archive/architecture-anki-setup.md`.
 # ─────────────────────────────────────────────────────────────────────────────
 anki-backup() {
     local dry_run=false arg
