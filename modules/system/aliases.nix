@@ -22,9 +22,6 @@ in
             devg = "cd $DEV"; # dev go
             hmg = "cd $HM"; # hm go
 
-            # DSA practice drill (open template in editor, run tests, diff vs canonical)
-            practice = "$DEV/dsa-collection/practice/practice";
-
             ncg = "nix-collect-garbage -d";
 
             hmpsh = "git -C $HM add . && git -C $HM commit -m 'Auto-push' && git -C $HM push";
