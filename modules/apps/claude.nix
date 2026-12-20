@@ -15,10 +15,18 @@
     claudeConfigDir = ../../configs/claude;
 
     # Plugins with skills/ dirs to copy directly
-    skillPlugins = [ "frontend-design" "claude-code-setup" "claude-md-management" "skill-creator" ];
+    skillPlugins = [
+        "frontend-design"
+        # "claude-code-setup" # off 2026-12-20: claude-automation-recommender never used
+        # "claude-md-management" # off 2026-12-20: claude-md-improver overlaps wrap-up
+        "skill-creator"
+    ];
 
     # Plugins with commands/ dirs to convert to skills format
-    commandPlugins = [ "claude-md-management" "commit-commands" ];
+    commandPlugins = [
+        # "claude-md-management" # off 2026-12-20: revise-claude-md overlaps wrap-up
+        "commit-commands"
+    ];
 
     # Plugins extracted as hm-managed skills (disable these in Claude Code)
     hmManagedPlugins = lib.unique ( skillPlugins ++ commandPlugins );
@@ -32,7 +40,7 @@
         "pyright-lsp"
         "context7"
         "explanatory-output-style"
-        "learning-output-style"
+        # "learning-output-style" # off 2026-12-20: explanatory alone is enough; disable it in Claude too
     ]
     # The work iMac has no Dropbox
      ++ lib.optionals ( profile != "work" ) [ "dropbox" ];
