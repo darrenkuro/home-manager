@@ -50,7 +50,8 @@ Keep plans, tasks, lessons **local to the project** in `.claude/`:
 Plan mode writes to `~/.config/claude/plans/`, which is disposable: a plan worth keeping is copied to the
 project's `.claude/architecture-<topic>.md` with a `Status:` line. File shapes (`todo.md` template,
 `_archive/` rules): the organize skill's taxonomy § Working notes.
-Use global `~/.config/claude/` only when not in a project context.
+Not in a project: the global to-do list and cross-project notes live in `~/Documents/tasks/.claude/`
+(`todo.md`, `context.md`, `lessons.md`); its `todo.md` also points at every project's own `todo.md`.
 
 ### Core Principles
 
