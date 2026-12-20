@@ -5,7 +5,7 @@
 # To enable: uncomment that import, then `sure`.
 { lib, pkgs, homeDir, ... }: let
     btm = import ../../../lib/launchd-btm.nix { inherit lib pkgs homeDir; };
-    workDir = "${homeDir}/Documents/dev/polymarket-trading-bot";
+    workDir = "${homeDir}/Documents/dev/poly-engine";
 
     polymarketWrapper = btm.mkWrapper {
         name = "PolymarketMonitor";
