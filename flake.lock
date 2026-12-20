@@ -120,22 +120,6 @@
         "type": "github"
       }
     },
-    "obsidian-skills": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797270654,
-        "narHash": "sha256-Xk2U/52txz+Yei9IW0Uv24PmZIDKpasWYjt/bURRzKs=",
-        "owner": "kepano",
-        "repo": "obsidian-skills",
-        "rev": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
-        "type": "github"
-      },
-      "original": {
-        "owner": "kepano",
-        "repo": "obsidian-skills",
-        "type": "github"
-      }
-    },
     "remotion-skills": {
       "flake": false,
       "locked": {
@@ -161,7 +145,6 @@
         "home-manager": "home-manager",
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs",
-        "obsidian-skills": "obsidian-skills",
         "remotion-skills": "remotion-skills"
       }
     }

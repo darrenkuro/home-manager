@@ -182,12 +182,12 @@ as your normal user. Do not add a private key to `/var/root/.ssh`.
 
 ### Updating an external flake input
 
-Tools/configs installed via `flake = false` inputs (`claude-config`, `obsidian-skills`, etc.) are pinned to a specific commit in `flake.lock`. `re`/`sure` bump my own inputs (`INPUTS` in `scripts/bump-own.sh`) automatically and commit `flake.lock`; to bump an upstream one to its latest:
+Tools/configs installed via `flake = false` inputs (`claude-config`, `claude-plugins-official`, etc.) are pinned to a specific commit in `flake.lock`. `re`/`sure` bump my own inputs (`INPUTS` in `scripts/bump-own.sh`) automatically and commit `flake.lock`; to bump an upstream one to its latest:
 
 ```bash
-nix flake update obsidian-skills
+nix flake update claude-plugins-official
 git add flake.lock
-git commit -m "Bump obsidian-skills to latest"
+git commit -m "Bump claude-plugins-official to latest"
 re   # or sure, depending on what changed
 ```
 

@@ -11,10 +11,6 @@
       url = "github:anthropics/claude-plugins-official";
       flake = false;
     };
-    obsidian-skills = {
-      url = "github:kepano/obsidian-skills";
-      flake = false;
-    };
     remotion-skills = {
       url = "github:remotion-dev/skills";
       flake = false;
@@ -41,7 +37,6 @@
     nix-darwin,
     home-manager,
     claude-plugins-official,
-    obsidian-skills,
     remotion-skills,
     claude-config,
     bocal,
@@ -50,7 +45,7 @@
   }: let
     lib = nixpkgs.lib;
     hmExtraArgs = {
-      inherit claude-plugins-official obsidian-skills remotion-skills claude-config bocal drill;
+      inherit claude-plugins-official remotion-skills claude-config bocal drill;
     };
 
     # Machine identity — the single source of truth. Every target below and
