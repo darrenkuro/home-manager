@@ -60,7 +60,7 @@
     "material-icon-theme.opacity": 0.8,
     //
     "security.workspace.trust.enabled": true,
-    "security.workspace.trust.startupPrompt": "never",
+    "security.workspace.trust.startupPrompt": "once",
     "json.schemaDownload.trustedDomains": {
         "https://plugins.dprint.dev": true
     },
