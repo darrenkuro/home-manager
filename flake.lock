@@ -51,11 +51,11 @@
     "drill": {
       "flake": false,
       "locked": {
-        "lastModified": 1796151634,
-        "narHash": "sha256-ZC7w6cwEU9JS1EkwGNvqUIat8dlo//zvR/eFLsSqppI=",
+        "lastModified": 1797768208,
+        "narHash": "sha256-Uwy3790B/qo/mUS6ZIph3WOL/N1Zpsfp1yHjenSk7ZI=",
         "ref": "refs/heads/main",
-        "rev": "4852a1b3fb794138ddae51c4d0a943e3b12ce225",
-        "revCount": 25,
+        "rev": "8e01bd7611a545826a40aa9dbd65b403b90bbf2a",
+        "revCount": 33,
         "type": "git",
         "url": "ssh://git@github.com/darrenkuro/drill"
       },
