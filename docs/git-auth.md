@@ -33,8 +33,11 @@ no gh login, so it uses SSH: a deploy key for one repo, or the laptop's key lent
   active account where that account is not logged in. The empty `""` helper first clears the inherited one.
   Prefixes match whole path segments: `42pedagogy` does not match `42pedago`. Another org = one more line.
 - **gh keeps one token per account** in the keychain and has no repo-to-account mapping, only an active account.
-  `gh` commands (`gh pr`, `gh api`) follow the active account; for one command as the other account:
-  `GH_TOKEN=$(gh auth token --user <name>) gh <command>`.
+  `gh` commands (`gh pr`, `gh api`) follow the active account, which is always `darrenkuro`.
+- **The work account never acts.** `pedago42tirana` is only ever the token git uses to fetch and clone
+  `42pedago` / `42learners` repos (and the bocal clone tool, which asks gh for it by name). Never `gh auth switch`
+  to it, never run a `gh` command as it (no `GH_TOKEN` for it), never create issues, PRs, comments or repos with
+  it.
 
 ## Logging in vs unlocking the keychain
 
