@@ -14,6 +14,7 @@ Defaults and park dates for the open items: `.claude/architecture-phase10-2026-1
   - Scheduled jobs: each `com.darrenkuro.*` agent hm loaded on this Mac (`launchctl print gui/$UID/<label>`): loaded, last exit 0, its log written within about twice its interval. Today only the iMac runs one (`locations-archive`, every 3 h, exit 0); `tirana-pull` is parked, the Polymarket monitor is not loaded
   - Backups: flag when the newest `anki-backup` / `logbook-backup` archive is older than about 35 days (the monthly reminder in the backup item above)
 - [ ] Declare the remaining global keyboard shortcuts (see below)
+- [ ] Manual pass by Darren, to learn it (not for agents): read the shell-function framework end to end — `functions/_preamble.sh` and `functions/_ui.sh` (shared setup and display helpers), how a `functions/*.sh` file becomes a shell command, and one or two real functions using them (`doctor.sh`, `pull.sh`); note what is unclear here (2026-12-21)
 
 ---
 
