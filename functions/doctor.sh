@@ -147,11 +147,82 @@ doctor() {
         _issues=$((_issues + 1))
     fi
 
-    # --- Not machine-checkable — verify by hand (docs/manual-setup.md)
-    _header "manual (not checkable)"
-    _item "Brave Sync: brave://settings/braveSync/setup — join chain + enable 'Sync everything'"
-    _item "Touch ID enrollment: System Settings → Touch ID (per-machine, Secure Enclave)"
-    _item "App logins: Slack, Notion, iCloud, Dropbox, ..."
+    # --- Sign-ins that never sync. These read apps' private files, so a file whose layout
+    # changed gives "can't tell" (▲, not counted), never a false issue.
+    local _n
+    _n=$(bioutil -c 2> /dev/null | sed -n 's/.*:[[:space:]]*\([0-9][0-9]*\) biometric.*/\1/p' | head -1)
+    if [ -z "$_n" ]; then
+        _warn "Touch ID: can't tell (bioutil gave no count)"
+    elif [ "$_n" -gt 0 ]; then
+        _done "Touch ID ($_n fingerprint(s))"
+    else
+        _skip "Touch ID: no fingerprint enrolled"
+        _item "System Settings → Touch ID & Password → Add Fingerprint (Secure Enclave, never syncs)"
+        _issues=$((_issues + 1))
+    fi
+
+    # iCloud on the personal profile only: the work iMac is not signed in on purpose.
+    if [ "$HM_PROFILE" = PERSONAL ]; then
+        if [ -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs" ]; then
+            _done "iCloud signed in (iCloud Drive present)"
+        else
+            _skip "iCloud: no iCloud Drive folder"
+            _item "System Settings → sign in with your Apple Account, then turn on iCloud Drive"
+            _issues=$((_issues + 1))
+        fi
+    fi
+
+    # Each app only where it is installed (the work iMac has no Dropbox app).
+    local _slack="$HOME/Library/Application Support/Slack/storage/root-state.json"
+    if [ -d /Applications/Slack.app ]; then
+        _n=$(jq -r '.workspaces | length' "$_slack" 2> /dev/null)
+        if [ ! -f "$_slack" ] || [ "$_n" = 0 ]; then
+            _skip "Slack: not signed in"
+            _item "open Slack and sign in to each workspace"
+            _issues=$((_issues + 1))
+        elif [ -z "$_n" ]; then
+            _warn "Slack: can't tell (root-state.json layout changed)"
+        else
+            _done "Slack signed in ($_n workspace(s))"
+        fi
+    fi
+
+    if [ -d /Applications/Dropbox.app ]; then
+        _n=$(jq -r '[.[] | .path // empty] | length' "$HOME/.dropbox/info.json" 2> /dev/null)
+        if [ -z "$_n" ] && [ -f "$HOME/.dropbox/info.json" ]; then
+            _warn "Dropbox: can't tell (info.json layout changed)"
+        elif [ "${_n:-0}" = 0 ]; then
+            _skip "Dropbox: not linked"
+            _item "open Dropbox and sign in"
+            _issues=$((_issues + 1))
+        elif ! pgrep -xq Dropbox; then
+            _skip "Dropbox: linked but not running"
+            _item "open -a Dropbox"
+            _issues=$((_issues + 1))
+        else
+            _done "Dropbox linked and running"
+        fi
+    fi
+
+    # Brave Sync is per browser profile; each must be in the chain with "Sync everything".
+    local _brave="$HOME/Library/Application Support/BraveSoftware/Brave-Browser" _p _state _off=""
+    if [ -d "/Applications/Brave Browser.app" ] && [ -d "$_brave" ]; then
+        while read -r _p; do
+            _state=$(jq -r '"\(.profile.name // "?")\t\(.sync.has_setup_completed // false)\t\(.sync.keep_everything_synced // false)"' \
+                "$_p/Preferences" 2> /dev/null)
+            [ -z "$_state" ] && {
+                _off="$_off ${_p##*/}(can't read)"; continue
+            }
+            [ "${_state#*$'\t'}" = $'true\ttrue' ] || _off="$_off ${_state%%$'\t'*}"
+        done <<< "$(find "$_brave" -maxdepth 1 \( -name Default -o -name 'Profile *' \) -type d)"
+        if [ -z "$_off" ]; then
+            _done "Brave Sync (every profile, Sync everything)"
+        else
+            _skip "Brave Sync off in profile(s):$_off"
+            _item "in that profile: brave://settings/braveSync/setup → join the chain, turn on Sync everything"
+            _issues=$((_issues + 1))
+        fi
+    fi
 
     printf '\n'
     if [ "$_issues" -eq 0 ]; then
