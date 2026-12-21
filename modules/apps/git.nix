@@ -30,6 +30,14 @@ in
         };
     };
 
+    # HTTPS git needs a live gh login, which no build can do for you: warn on every switch instead
+    home.activation.ghAuthCheck = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    if ! out=$(${ghBin} auth status --hostname github.com 2>&1); then
+      warnEcho "gh: github.com login missing or expired, so HTTPS git fails there. Fix: gh auth login -h github.com -p https -w"
+      printf '%s\n' "$out" | grep -E 'Failed to log in|not logged' | while read -r line; do warnEcho "gh: $line"; done
+    fi
+  '';
+
     programs.zsh.shellAliases = {
         hmgit = "hx $HM/modules/apps/git.nix";
 
