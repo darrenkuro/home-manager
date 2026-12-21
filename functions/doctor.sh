@@ -161,17 +161,6 @@ doctor() {
         _issues=$((_issues + 1))
     fi
 
-    # iCloud on the personal profile only: the work iMac is not signed in on purpose.
-    if [ "$HM_PROFILE" = PERSONAL ]; then
-        if [ -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs" ]; then
-            _done "iCloud signed in (iCloud Drive present)"
-        else
-            _skip "iCloud: no iCloud Drive folder"
-            _item "System Settings → sign in with your Apple Account, then turn on iCloud Drive"
-            _issues=$((_issues + 1))
-        fi
-    fi
-
     # Each app only where it is installed (the work iMac has no Dropbox app).
     local _slack="$HOME/Library/Application Support/Slack/storage/root-state.json"
     if [ -d /Applications/Slack.app ]; then
