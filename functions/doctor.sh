@@ -145,14 +145,58 @@ doctor() {
         done <<< "$_pushurls"
         _issues=$((_issues + 1))
     fi
-    # Personal server — the work profile never needs it
+    # Personal server — the work profile never needs it. One ssh round trip of read-only
+    # commands answers the login and the health checks; "?" marks a part it couldn't read.
     if [ "$HM_PROFILE" = PERSONAL ]; then
-        if ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new hetzner true 2> /dev/null; then
-            _done "hetzner ssh (deploy)"
-        else
+        local _hz
+        _hz=$(ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new hetzner sh -s 2> /dev/null << 'EOF'
+echo ok
+if u=$(timeout 5 systemctl --failed --no-legend --plain 2> /dev/null); then
+    printf '%s\n' "$u" | awk 'NF { print "unit", $1 }'
+else echo "unit ?"; fi
+if c=$(timeout 5 docker ps -a --format '{{.Names}}\t{{.State}}\t{{.Status}}' 2> /dev/null); then
+    printf '%s\n' "$c" | awk -F'\t' 'NF { n++ } NF && ($2 != "running" || $3 ~ /unhealthy/) { print "ctr", $1, "(" $3 ")" } END { print "ctrs", n + 0 }'
+else echo "ctr ?"; fi
+df -P / 2> /dev/null | awk 'NR == 2 { sub("%", "", $5); print "disk", $5 }'
+[ -e /var/run/reboot-required ] && echo reboot
+EOF
+        )
+        if ! printf '%s\n' "$_hz" | grep -qx ok; then
             _skip "hetzner ssh (deploy)"
             _item "append $_key to deploy's ~/.ssh/authorized_keys on hetzner (from an already-authorized machine)"
             _issues=$((_issues + 1))
+        else
+            _done "hetzner ssh (deploy)"
+            local _line _hzbad=() _hzok="" _hzunread=() _disk="" _ctrs=""
+            while read -r _line; do
+                case "$_line" in
+                    "unit ?") _hzunread+=(systemd) ;;
+                    "ctr ?") _hzunread+=(docker) ;;
+                    unit\ *) _hzbad+=("failed unit: ${_line#unit }") ;;
+                    ctr\ *) _hzbad+=("container: ${_line#ctr }") ;;
+                    ctrs\ *) _ctrs=${_line#ctrs } ;;
+                    disk\ *) _disk=${_line#disk } ;;
+                    reboot) _hzbad+=("reboot pending (/var/run/reboot-required)") ;;
+                esac
+            done <<< "$_hz"
+            [[ " ${_hzunread[*]} " == *" systemd "* ]] || _hzok="$_hzok, no failed units"
+            [ -n "$_ctrs" ] && _hzok="$_hzok, $_ctrs container(s) up"
+            if [ -z "$_disk" ]; then
+                _hzunread+=(disk)
+            elif [ "$_disk" -ge 85 ]; then
+                _hzbad+=("root disk $_disk% used (flag at 85%)")
+            else
+                _hzok="$_hzok, disk $_disk%"
+            fi
+            if [ ${#_hzbad[@]} -eq 0 ]; then
+                [ -n "$_hzok" ] && _done "hetzner health (${_hzok#, })"
+            else
+                _skip "hetzner health${_hzok:+ (${_hzok#, })}"
+                for _line in "${_hzbad[@]}"; do _item "$_line"; done
+                _item "fixes go through dev/server-infra (.claude/todo.md)"
+                _issues=$((_issues + 1))
+            fi
+            [ ${#_hzunread[@]} -gt 0 ] && _warn "hetzner health: can't tell ${_hzunread[*]} (no answer over ssh)"
         fi
     fi
 
