@@ -9,20 +9,8 @@ Defaults and park dates for the open items: `.claude/architecture-phase10-2026-1
 - [ ] Leftovers of the `tidy` cache wipes (MacBook 2026-11-28, iMac 2026-11-30; `tidy` fixed in `f950931`): ~25 daemons on each Mac still hold deleted `Cache.db` files (harmless, list with `lsof -a -nPl -u $UID +L1`); iCloud already restarted on both. Needs Darren: restart VS Code on the iMac (cpptools lost its `.browse.VC.db`), and reboot both Macs when convenient (2026-11-30)
 - [ ] Work-org push block has one gap (an explicit `remote.<name>.pushurl`, flagged by `doctor`); the complete fix is on GitHub — needs Darren: ask a `42pedago` / `42learners` owner whether `pedago42tirana` can be read-only there (`docs/git-auth.md`) (2026-12-21)
 - [ ] The MacBook's `~/.ssh/id_rsa` has no passphrase and the agent holds no key — needs Darren: add a passphrase or move to a new ed25519 key; and the hub's plan to vault a copy of the SSH key contradicts `docs/manual-setup.md` "one per machine, never copied": pick one and reword the other (2026-12-21)
-- [ ] Declare the remaining global keyboard shortcuts (see below)
+- [ ] Global keyboard shortcuts declared 2026-12-21 (`98f3ba9`, `3ad93fe`; MacBook only, exactly as they were) — needs Darren: `re` on the MacBook (no change expected: the dry run matched all 36 ids). Open decision: the work iMac's shortcuts differ a lot (61 off, Notification Center on, Center / Return on other keys, no 98 / 176 / 244–247, extra 248–251 / 256, 257–258 on): leave them undeclared, declare the iMac's own as they are, or give it the MacBook's (2026-12-21)
 - [ ] Manual pass by Darren, to learn it (not for agents): read the shell-function framework end to end — `functions/_preamble.sh` and `functions/_ui.sh` (shared setup and display helpers), how a `functions/*.sh` file becomes a shell command, and one or two real functions using them (`doctor.sh`, `pull.sh`); note what is unclear here (2026-12-21)
-
----
-
-## Global keyboard shortcuts
-
-Extend the `modules/system/tiling-hotkeys.nix` pattern (per-id `defaults write -dict-add`, never the whole `AppleSymbolicHotKeys` dict — that wipes undeclared ids). Fill + halves (237, 240–243) are done. Remaining state as of 2026-03-16:
-
-- **Disabled:** 15–26 Mission Control / Spaces · 60 previous input source · 164 Notification Center · 176 Focus · 257–258 unknown
-- **Enabled:** 61 next input source `[32,49,786432]` · 98 unknown Cmd+Ctrl+/ `[47,44,1179648]` · 233 unknown Cmd+M `[109,46,1048576]` · 238 `[39,39,786432]` · 239 `[114,15,786432]` · 244 `[117,32,786432]` · 245 `[105,34,786432]` · 246 `[106,38,786432]` · 247 `[107,40,786432]`
-- Modifiers: `1048576` Cmd · `786432` Ctrl+Opt · `9175040` Fn+Ctrl+Opt · `1179648` Cmd+Ctrl · `262144` Ctrl
-- Caveats: ids undocumented and may change across macOS versions; may need logout/login (or `/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u`)
-- Per-app menu shortcuts are a separate, safe mechanism: `system.defaults.CustomUserPreferences."<bundle id>".NSUserKeyEquivalents` (`@` Cmd, `^` Ctrl, `~` Opt, `$` Shift)
 
 ---
 
