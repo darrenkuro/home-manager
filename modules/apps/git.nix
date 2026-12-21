@@ -2,10 +2,16 @@
     ghBin = "${pkgs.gh}/bin/gh";
     # the work account's token by name; gh's active account where that account is not logged in
     workHelper = "!f() { test $1 = get && t=$(${ghBin} auth token --user pedago42tirana 2>/dev/null) && echo username=pedago42tirana && echo password=$t || exec ${ghBin} auth git-credential $@; }; f";
+    workOrgs = [ "42pedago" "42learners" ];
+    # git runs git-remote-readonly for a readonly:// URL: it refuses, so nothing is sent
+    readonlyRemote = pkgs.writeShellScriptBin "git-remote-readonly" ''
+        echo "push blocked: ''${2#*://} is a read-only work org (fetch and clone only; see docs/git-auth.md)" >&2
+        exit 1
+    '';
 in
 {
     home.packages = with pkgs;
-    [ gh ]; # git itself comes from programs.git
+    [ gh readonlyRemote ]; # git itself comes from programs.git
 
     programs.git = {
         enable = true;
@@ -27,6 +33,18 @@ in
             # the work orgs get the work token whichever account is active: git picks the helper by URL prefix
             credential."https://github.com/42pedago".helper = [ "" workHelper ];
             credential."https://github.com/42learners".helper = [ "" workHelper ];
+            # the work orgs are read-only: a push to them is rewritten to readonly://, which refuses
+            url = lib.listToAttrs
+            (
+                map
+                ( org: {
+                        name = "readonly://github.com/${org}/";
+                        value.pushInsteadOf = map ( pre: "${pre}${org}/" ) [
+                            "https://github.com/"
+                            "git@github.com:"
+                            "ssh://git@github.com/"
+                        ];
+                    } ) workOrgs );
         };
     };
 
