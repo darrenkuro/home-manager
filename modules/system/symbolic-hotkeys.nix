@@ -13,14 +13,38 @@
 # An entry is { id; desc; on ? true; params ? (none); type ? (none) }: no params
 # and no type = an entry with no value (`enabled` only), type alone = a value of
 # that type without parameters.
-{ lib, ... }: let
-    hotkeys = [
+{ lib, machine, ... }: let
+    tiling = [
         { id = 237; desc = "Fill"; params = [ 92 42 786432 ]; }
         { id = 240; desc = "Tile Left Half"; params = [ 65535 123 9175040 ]; }
         { id = 241; desc = "Tile Right Half"; params = [ 65535 124 9175040 ]; }
         { id = 242; desc = "Tile Top Half"; params = [ 65535 126 9175040 ]; }
         { id = 243; desc = "Tile Bottom Half"; params = [ 65535 125 9175040 ]; }
     ];
+    # The MacBook's other ids, exactly as they were on 2026-12-21 (the work iMac's differ, so
+    # they stay undeclared there). Labels from a 2026-03 survey; "unknown" = not identified.
+    macbook = map ( id: { inherit id; desc = "Mission Control / Spaces"; on = false; } )
+    ( lib.range 15 26 ) ++
+    [
+        { id = 60; desc = "Previous input source"; on = false; params = [ 32 49 262144 ]; }
+        { id = 61; desc = "Next input source"; params = [ 32 49 786432 ]; }
+    ] ++
+    map ( id: { inherit id; desc = "Move a space left / right"; } ) ( lib.range 79 82 ) ++ [
+        { id = 98; desc = "unknown (⌘⌃/)"; params = [ 47 44 1179648 ]; }
+        { id = 164; desc = "Notification Center"; on = false; params = [ 65535 65535 0 ]; }
+        { id = 176; desc = "Focus"; on = false; type = "SAE1.0"; }
+        { id = 233; desc = "unknown (⌘M)"; params = [ 109 46 1048576 ]; }
+        { id = 235; desc = "unknown"; params = [ 65535 65535 0 ]; }
+        { id = 238; desc = "Center"; params = [ 39 39 786432 ]; }
+        { id = 239; desc = "Return to Previous Size"; params = [ 114 15 786432 ]; }
+        { id = 244; desc = "Quarter (⌃⌥U)"; params = [ 117 32 786432 ]; }
+        { id = 245; desc = "Quarter (⌃⌥I)"; params = [ 105 34 786432 ]; }
+        { id = 246; desc = "Quarter (⌃⌥J)"; params = [ 106 38 786432 ]; }
+        { id = 247; desc = "Quarter (⌃⌥K)"; params = [ 107 40 786432 ]; }
+        { id = 257; desc = "unknown"; on = false; params = [ 65535 65535 0 ]; }
+        { id = 258; desc = "unknown"; on = false; params = [ 65535 65535 0 ]; }
+    ];
+    hotkeys = tiling ++ lib.optionals ( machine == "mac" ) macbook;
     mkValue = hk: if hk ? params
     then
         "<key>value</key><dict><key>parameters</key><array>" +
