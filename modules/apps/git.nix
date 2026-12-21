@@ -1,7 +1,7 @@
 { lib, pkgs, sshKey, ... }: let
-    gh = "${pkgs.gh}/bin/gh";
+    ghBin = "${pkgs.gh}/bin/gh";
     # the work account's token by name; gh's active account where that account is not logged in
-    workHelper = "!f() { test $1 = get && t=$(${gh} auth token --user pedago42tirana 2>/dev/null) && echo username=pedago42tirana && echo password=$t || exec ${gh} auth git-credential $@; }; f";
+    workHelper = "!f() { test $1 = get && t=$(${ghBin} auth token --user pedago42tirana 2>/dev/null) && echo username=pedago42tirana && echo password=$t || exec ${ghBin} auth git-credential $@; }; f";
 in
 {
     home.packages = with pkgs;
@@ -23,7 +23,7 @@ in
             color.ui = "auto";
             init.defaultBranch = "main";
             # github.com auth follows gh's active account (`gh auth switch`); "" drops osxkeychain
-            credential."https://github.com".helper = [ "" "!${gh} auth git-credential" ];
+            credential."https://github.com".helper = [ "" "!${ghBin} auth git-credential" ];
             # the work orgs get the work token whichever account is active: git picks the helper by URL prefix
             credential."https://github.com/42pedago".helper = [ "" workHelper ];
             credential."https://github.com/42learners".helper = [ "" workHelper ];
