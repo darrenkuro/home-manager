@@ -1,0 +1,4 @@
+include ~/Documents
+exclude ~/Documents/42tirana/resources
+exclude ~/Documents/42tirana/tmp
+limit 50

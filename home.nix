@@ -201,5 +201,8 @@ in
         ./modules/apps/unison.nix
         ./modules/apps/alfred.nix
         ./modules/apps/ambience.nix
+    ] ++
+    lib.optionals ( machine == "mac" ) [
+        ./modules/apps/gitbadge.nix # GitBadge is installed on the MacBook only
     ] ++ lib.optionals ( machine == "ft" ) [ ./modules/system/linux-ft.nix ];
 }
