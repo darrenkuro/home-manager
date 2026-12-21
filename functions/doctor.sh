@@ -10,7 +10,7 @@ doctor() {
 
     _header "hm doctor ($HM_PROFILE)"
 
-    # --- Window tiling shortcuts (managed by modules/system/tiling-hotkeys.nix)
+    # --- Window tiling shortcuts (managed by modules/system/symbolic-hotkeys.nix)
     local _pair _id _want _cur _bad=""
     for _pair in \
         "237 [92,42,786432]" \

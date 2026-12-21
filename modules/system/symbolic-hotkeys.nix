@@ -1,16 +1,18 @@
-# modules/system/tiling-hotkeys.nix — declarative window-tiling shortcuts (macOS).
+# modules/system/symbolic-hotkeys.nix — declarative global keyboard shortcuts (macOS).
 #
 # System Settings stores every keyboard shortcut in com.apple.symbolichotkeys
 # under one AppleSymbolicHotKeys dict, keyed by undocumented numeric ids.
 # Writing the whole dict would clobber unrelated shortcuts, so each id is
 # merged individually with `defaults write -dict-add`, and only when its
-# current value differs (checked via plutil against a one-shot export).
+# current entry differs (its XML, via plutil, against a one-shot export).
 #
 # Sequoia tiling ids (discovered empirically by diffing the plist):
 #   237 Fill, 240/241/242/243 tile left/right/top/bottom half
-#   (candidates for later: 238 Center, 239 Return to Previous, 244-247 Quarters)
 # parameters = [ ascii keycode modifiers ]; 786432 = ⌃⌥, and arrow-key combos
 # carry the implicit fn bit (8388608) on top: 9175040.
+# An entry is { id; desc; on ? true; params ? (none); type ? (none) }: no params
+# and no type = an entry with no value (`enabled` only), type alone = a value of
+# that type without parameters.
 { lib, ... }: let
     hotkeys = [
         { id = 237; desc = "Fill"; params = [ 92 42 786432 ]; }
@@ -19,26 +21,37 @@
         { id = 242; desc = "Tile Top Half"; params = [ 65535 126 9175040 ]; }
         { id = 243; desc = "Tile Bottom Half"; params = [ 65535 125 9175040 ]; }
     ];
-    mkJson = params: "[" + lib.concatMapStringsSep "," toString params + "]";
-    mkXml = params:
-    "<dict><key>enabled</key><true/><key>value</key><dict><key>parameters</key><array>" +
-    lib.concatMapStrings ( p: "<integer>${toString p}</integer>" ) params +
-    "</array><key>type</key><string>standard</string></dict></dict>";
+    mkValue = hk: if hk ? params
+    then
+        "<key>value</key><dict><key>parameters</key><array>" +
+        lib.concatMapStrings ( p: "<integer>${toString p}</integer>" ) hk.params +
+        "</array><key>type</key><string>standard</string></dict>"
+    else if hk ? type
+    then
+        "<key>value</key><dict><key>type</key><string>${hk.type}</string></dict>"
+    else
+        "";
+    enabledXml = hk: if hk.on or true
+    then
+        "<true/>"
+    else
+        "<false/>";
+    # The entry as plutil prints it (keys sorted), whitespace removed.
+    mkXml = hk: "<dict><key>enabled</key>${enabledXml hk}${mkValue hk}</dict>";
     checkAndSet = hk: ''
         _cur=$(/usr/bin/plutil -extract "AppleSymbolicHotKeys.${toString
-    hk.id}.value.parameters" json -o - "$_shk" 2>/dev/null || true)
-        _en=$(/usr/bin/plutil -extract "AppleSymbolicHotKeys.${toString
-    hk.id}.enabled" raw -o - "$_shk" 2>/dev/null || true)
-        if [[ "$_cur" != "${mkJson hk.params}" || ( "$_en" != "1" && "$_en" != "true" ) ]]; then
-          echo "tiling-hotkeys: setting ${hk.desc}"
+    hk.id}" xml1 -o - "$_shk" 2>/dev/null \
+          | /usr/bin/tr -d '\n\t' | /usr/bin/sed -e 's|^.*<plist version="1.0">||' -e 's|</plist>$||' || true)
+        if [[ "$_cur" != '${mkXml hk}' ]]; then
+          echo "symbolic-hotkeys: setting ${toString hk.id} ${hk.desc}"
           /usr/bin/defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys \
-            -dict-add "${toString hk.id}" '${mkXml hk.params}'
+            -dict-add "${toString hk.id}" '${mkXml hk}'
           _changed=1
         fi
     '';
 in
 {
-    home.activation.tilingHotkeys = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    home.activation.symbolicHotkeys = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         _changed=0
         _shk=$(mktemp)
         /usr/bin/defaults export com.apple.symbolichotkeys - > "$_shk" 2>/dev/null || true
@@ -46,7 +59,7 @@ in
         rm -f "$_shk"
         if [[ "$_changed" == 1 ]]; then
           /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>/dev/null \
-            || echo "tiling-hotkeys: log out/in to apply"
+            || echo "symbolic-hotkeys: log out/in to apply"
         fi
     '';
 }

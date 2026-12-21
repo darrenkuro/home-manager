@@ -192,7 +192,7 @@ in
         ./modules/apps/drill.nix
     ] ++
     lib.optionals isMac [
-        ./modules/system/tiling-hotkeys.nix
+        ./modules/system/symbolic-hotkeys.nix
         ./modules/system/wallpaper.nix
         ./modules/apps/netusage.nix
         ./modules/apps/mdserve.nix
