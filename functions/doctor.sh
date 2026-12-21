@@ -104,14 +104,13 @@ doctor() {
         _item "GitHub → Settings → SSH and GPG keys → New SSH key → Authentication Key (pbcopy < $_key)"
         _issues=$((_issues + 1))
     fi
-    # Signing-key registration is what makes commits show "Verified"; needs the
-    # read:ssh_signing_key scope on the gh token.
-    if gh api user/ssh_signing_keys --jq '.[].key' 2> /dev/null | grep -qF "$(cut -d' ' -f1,2 "$_key" 2> /dev/null)"; then
+    # Signing-key registration is what makes commits show "Verified". The per-user
+    # list is public, so the gh token needs no extra scope.
+    if gh api users/darrenkuro/ssh_signing_keys --jq '.[].key' 2> /dev/null | grep -qF "$(cut -d' ' -f1,2 "$_key" 2> /dev/null)"; then
         _done "GitHub signing key registered"
     else
         _skip "GitHub signing key registration"
         _item "GitHub → Settings → SSH and GPG keys → New SSH key → Signing Key (pbcopy < $_key)"
-        _item "if already added: gh auth refresh -s read:ssh_signing_key (lets doctor verify it)"
         _issues=$((_issues + 1))
     fi
     # An explicit remote pushurl skips the work-org push block (git.nix pushInsteadOf): flag any
