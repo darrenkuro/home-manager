@@ -12,9 +12,7 @@ Defaults and park dates for the open items: `.claude/architecture-phase10-2026-1
 - [ ] More `doctor` checks, each with "can't tell" (▲, not counted) rather than a false issue (2026-12-21):
   - Hetzner (personal profile, extends the `hetzner ssh` check): `systemctl --failed` empty, every container healthy, disk under 85%, no `/var/run/reboot-required`. On 2026-12-21 it would flag the reboot and sit at 82% disk (both already open in `dev/server-infra/.claude/todo.md`)
   - Scheduled jobs: each `com.darrenkuro.*` agent hm loaded on this Mac (`launchctl print gui/$UID/<label>`): loaded, last exit 0, its log written within about twice its interval. Today only the iMac runs one (`locations-archive`, every 3 h, exit 0); `tirana-pull` is parked, the Polymarket monitor is not loaded
-  - gh: both accounts logged in and `darrenkuro` active (the work-org credential rule needs `pedago42tirana`'s token)
   - Backups: flag when the newest `anki-backup` / `logbook-backup` archive is older than about 35 days (the monthly reminder in the backup item above)
-  - Disk: warn under 10% free on the system volume
 - [ ] Declare the remaining global keyboard shortcuts (see below)
 
 ---

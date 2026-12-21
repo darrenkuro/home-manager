@@ -75,13 +75,44 @@ doctor() {
         _issues=$((_issues + 1))
     fi
 
-    # --- GitHub CLI auth
-    if gh auth status > /dev/null 2>&1; then
-        _done "gh authenticated"
-    else
-        _skip "gh authentication"
-        _item "run: gh auth login"
+    # --- GitHub CLI auth: both accounts, darrenkuro active (docs/git-auth.md). The work
+    # account only lends git its token for 42pedago/42learners, so it is never made active.
+    local _gh
+    _gh=$(gh auth status --json hosts --jq \
+        '.hosts["github.com"][]? | "\(.login) \(.active) \(.state)"' 2> /dev/null)
+    if [ -z "$_gh" ]; then
+        _skip "gh: no github.com login (or the keychain is locked over SSH)"
+        _item "run: gh auth login -h github.com -p https -w   (pedago42tirana first, darrenkuro last)"
         _issues=$((_issues + 1))
+    else
+        local _acct _bad=""
+        for _acct in darrenkuro pedago42tirana; do
+            printf '%s\n' "$_gh" | grep -q "^$_acct [a-z]* success$" || _bad="$_bad $_acct"
+        done
+        if [ -n "$_bad" ]; then
+            _skip "gh: not logged in:$_bad"
+            _item "run: gh auth login -h github.com -p https -w   (then gh auth switch -u darrenkuro if it changed the active account)"
+            _issues=$((_issues + 1))
+        elif ! printf '%s\n' "$_gh" | grep -q '^darrenkuro true '; then
+            _skip "gh: active account is not darrenkuro"
+            _item "run: gh auth switch -u darrenkuro"
+            _issues=$((_issues + 1))
+        else
+            _done "gh: darrenkuro active, pedago42tirana logged in (git fetch only)"
+        fi
+    fi
+
+    # --- System disk: under 10% free slows Spotlight, Time Machine and nix builds
+    local _free
+    _free=$(df -Pk /System/Volumes/Data 2> /dev/null | awk 'NR == 2 { printf "%d %.0f", 100 - $5, $4 / 1048576 }')
+    if [ -z "$_free" ]; then
+        _warn "disk: can't tell (df gave nothing for the Data volume)"
+    elif [ "${_free%% *}" -lt 10 ]; then
+        _skip "disk: ${_free#* } GB free (${_free%% *}%)"
+        _item "run: clean, or see the disk task (~/Documents/tasks/2026-12-disk)"
+        _issues=$((_issues + 1))
+    else
+        _done "disk: ${_free#* } GB free (${_free%% *}%)"
     fi
 
     # --- SSH key: per machine (flake.nix `machines.<m>.sshKey`), used for GitHub
