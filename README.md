@@ -174,6 +174,17 @@ rather than looking for a separate root GitHub key):
 
 After activation, `re` and `sure` automatically keep using `mac-work`.
 
+Then log in to gh, which the repos you work in use over HTTPS (nothing hm runs
+needs it; see `docs/git-auth.md`). Log in the work account first and
+`darrenkuro` last, so `darrenkuro` ends up active without a switch, then run
+`re` and `doctor`:
+
+```bash
+gh auth login -h github.com -p https -w   # pedago42tirana
+gh auth login -h github.com -p https -w   # darrenkuro
+re && doctor
+```
+
 If the `sudo env ...` command still reports `Permission denied (publickey)`,
 confirm that `ssh-add -l` lists the key and that `ssh -T git@github.com` works
 as your normal user. Do not add a private key to `/var/root/.ssh`.

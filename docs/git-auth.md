@@ -2,10 +2,16 @@
 
 How git logs in to GitHub on these machines, and why. Config: `modules/apps/git.nix`. Decided 2026-12-21.
 
-## The standard: HTTPS through gh
+## The split: working repos HTTPS, hm's machinery SSH
 
-Every GitHub remote on a workstation (both Macs, ft) is HTTPS (`https://github.com/<owner>/<repo>.git`). git asks
-gh for the token. Servers stay on SSH.
+- **Repos you work in** (everything under `~/Documents`, and `pull <repo>`) are HTTPS
+  (`https://github.com/<owner>/<repo>.git`); git asks gh for the token.
+- **hm's own machinery** stays SSH: the hm repo itself, its private flake inputs (`git+ssh://…`), and what
+  activation clones (the Alfred workflows, `alfred.nix`). These run as root on the first `sure`, on the server, on
+  a fresh Mac before gh exists, and over non-interactive SSH, where only the SSH key is available. hm installs gh,
+  so hm itself never needs gh. `scripts/work-preflight.sh` checks the key before the first switch.
+- **Elsewhere SSH too:** servers (no gh login: a deploy key, or the laptop's key lent with `ssh -A`) and the travel
+  kit's `pull` (`travel.sh`, borrowed machines without gh).
 
 Why HTTPS over SSH remotes:
 
@@ -19,9 +25,8 @@ Why HTTPS over SSH remotes:
 - **Sandboxed tools need no key.** GitBadge fetches through gh and never reads `~/.ssh`.
 - **Any network.** HTTPS uses port 443; some networks block SSH's port 22.
 
-What SSH still does: commit signing (`gpg.format = ssh`, the key in `flake.nix` `machines`), logins to other
-machines, and the private flake inputs (`git+ssh://…`, fetched by Nix, not through these remotes). A server has
-no gh login, so it uses SSH: a deploy key for one repo, or the laptop's key lent with `ssh -A`.
+The SSH key also signs every commit (`gpg.format = ssh`, the key in `flake.nix` `machines`) and logs in to other
+machines, so every Mac has it anyway: one key, registered on GitHub as authentication **and** signing key.
 
 ## How it works
 
@@ -38,6 +43,20 @@ no gh login, so it uses SSH: a deploy key for one repo, or the laptop's key lent
   `42pedago` / `42learners` repos (and the bocal clone tool, which asks gh for it by name). Never `gh auth switch`
   to it, never run a `gh` command as it (no `GH_TOKEN` for it), never create issues, PRs, comments or repos with
   it.
+- **Pushes to the work orgs are blocked** (`git.nix` `url."readonly://…".pushInsteadOf`): any push URL under
+  `42pedago/` or `42learners/` (HTTPS, `git@github.com:` or `ssh://`) is rewritten to `readonly://`, whose remote
+  helper `git-remote-readonly` prints "push blocked" and exits before anything is sent. Fetch and clone are
+  untouched. Gap: git does not rewrite an explicit `remote.<name>.pushurl`; `doctor` flags any that points at a
+  work org. The complete fix is a read-only role for the work account in those orgs, on GitHub.
+
+## New Mac
+
+1. Command Line Tools, Nix, Homebrew (README).
+2. SSH key: create it, add it on GitHub as authentication and signing key, load it into the agent (README).
+3. Clone hm over SSH, run `scripts/work-preflight.sh`, then the first `sure`. Nothing in it needs gh.
+4. `gh auth login -h github.com -p https -w` for **pedago42tirana first, darrenkuro last**, so darrenkuro ends
+   up active with no switch.
+5. `re`, then `doctor`.
 
 ## Logging in vs unlocking the keychain
 
@@ -73,4 +92,5 @@ rewritten to `git@github-work:`. HTTPS avoids this: the token request carries th
 git config --show-origin --get-regexp '^credential\.'      # the helpers in effect
 printf 'url=https://github.com/<owner>/x.git\n\n' | git credential fill | grep ^username=   # which account a URL gets
 gh auth status                                              # both accounts ✓; over plain SSH unlock first
+git push --dry-run https://github.com/42pedago/x.git HEAD   # must print "push blocked" (only ever test with a made-up repo name)
 ```
