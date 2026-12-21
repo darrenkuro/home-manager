@@ -83,6 +83,10 @@ Owned by `modules/apps/claude.nix`:
 - `skills/`, `hooks/` — merged from flake inputs (`claude-config`, `bocal` (42admin), `claude-plugins-official`, `remotion-skills` (parked, commented out)) via `symlinkJoin` (`modules/apps/claude.nix`)
 - `settings.json` — Claude-owned (writable); activation `jq`-merges hm's `hooks`, `env.DISABLE_AUTOUPDATER` (binary only — `env.FORCE_AUTOUPDATE_PLUGINS` keeps plugins updating), `cleanupPeriodDays`, auto-installs required plugins and warns about plugin drift
 
+### Git and GitHub auth
+
+All GitHub remotes on workstations are HTTPS through gh; per-org credential helpers pick the account. Rules, reasons and the keychain-over-SSH gotcha: `docs/git-auth.md`. Read it before changing `modules/apps/git.nix` or a remote URL.
+
 ### Key Environment Variables (`modules/system/env.nix`)
 
 - `$HM` → `~/.config/home-manager`; `$DEV` → `~/Documents/dev`

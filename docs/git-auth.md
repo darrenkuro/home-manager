@@ -1,0 +1,73 @@
+# Git and GitHub authentication
+
+How git logs in to GitHub on these machines, and why. Config: `modules/apps/git.nix`. Decided 2026-12-21.
+
+## The standard: HTTPS through gh
+
+Every GitHub remote on a workstation (both Macs, ft) is HTTPS (`https://github.com/<owner>/<repo>.git`). git asks
+gh for the token. Servers stay on SSH.
+
+Why HTTPS over SSH remotes:
+
+- **Two accounts switch on their own.** git picks a credential helper by URL prefix, so `42pedago/*` and
+  `42learners/*` get the work token and everything else gets the active account, with no `gh auth switch`. SSH
+  cannot do this with one key (see below).
+- **The secret is better kept.** The token sits in the macOS keychain, where other programs need approval to read
+  it; the SSH private key is a plain file any process running as the user can read.
+- **A leak costs less.** A token has scopes and is revoked on its own; an SSH key opens everything the account can
+  reach until it is removed everywhere.
+- **Sandboxed tools need no key.** GitBadge fetches through gh and never reads `~/.ssh`.
+- **Any network.** HTTPS uses port 443; some networks block SSH's port 22.
+
+What SSH still does: commit signing (`gpg.format = ssh`, the key in `flake.nix` `machines`), logins to other
+machines, and the private flake inputs (`git+ssh://…`, fetched by Nix, not through these remotes). A server has
+no gh login, so it uses SSH: a deploy key for one repo, or the laptop's key lent with `ssh -A`.
+
+## How it works
+
+- **The remote URL decides.** `https://…` uses the credential helper; `git@github.com:…` uses the SSH key. The URL
+  is per clone, in the repo's `.git/config`. Changing it (`git remote set-url origin <url>`) only edits that file
+  and needs no login; the login happens at the next fetch or push.
+- **Helpers** (`git.nix`): `https://github.com` → `gh auth git-credential` (the active account);
+  `https://github.com/42pedago` and `/42learners` → `gh auth token --user pedago42tirana`, falling back to the
+  active account where that account is not logged in. The empty `""` helper first clears the inherited one.
+  Prefixes match whole path segments: `42pedagogy` does not match `42pedago`. Another org = one more line.
+- **gh keeps one token per account** in the keychain and has no repo-to-account mapping, only an active account.
+  `gh` commands (`gh pr`, `gh api`) follow the active account; for one command as the other account:
+  `GH_TOKEN=$(gh auth token --user <name>) gh <command>`.
+
+## Logging in vs unlocking the keychain
+
+- **`gh auth login -h github.com -p https -w`** gets a new token from GitHub through the browser. Needed once per
+  account per machine, and again only if GitHub revokes the token.
+- **Unlocking the keychain** (the Mac's login password) only opens the box the token is already in. The desktop
+  session does it at login; an interactive SSH login does it through `scripts/ssh-keychain.sh`. The unlock lasts
+  for that session only.
+- **Non-interactive SSH** (`ssh host 'cmd'`) skips the login shell, so the keychain stays locked: gh then reports
+  valid tokens as 401 and HTTPS git fails. Run such commands as
+  `ssh -t host 'security unlock-keychain ~/Library/Keychains/login.keychain-db && cmd'`.
+- **`re` warns** (activation `ghAuthCheck`) when `gh auth status` fails, naming both causes.
+
+## When GitHub revokes credentials
+
+From GitHub's docs on token expiration and on deleted SSH keys:
+
+- A token or an SSH key unused for **one year** is revoked. GitBadge's fetches keep tokens in use.
+- gh login tokens: at most **ten per user, app and scopes**. Past that GitHub revokes one, preferring a never-used
+  one, then the least recently used. Logging in on many machines can push out a rarely used one.
+- Any token pushed to a public repo or gist is revoked at once.
+
+## One SSH key per account
+
+Every SSH connection logs in as the same user, `git@github.com`; GitHub tells accounts apart only by the key, so
+one key cannot be on two accounts ("Key is already in use"). SSH for a second account needs its own key and a host
+alias in `~/.ssh/config` (`Host github-work`, `IdentityFile`, `IdentitiesOnly yes`), with that account's URLs
+rewritten to `git@github-work:`. HTTPS avoids this: the token request carries the username.
+
+## Checks
+
+```sh
+git config --show-origin --get-regexp '^credential\.'      # the helpers in effect
+printf 'url=https://github.com/<owner>/x.git\n\n' | git credential fill | grep ^username=   # which account a URL gets
+gh auth status                                              # both accounts ✓; over plain SSH unlock first
+```

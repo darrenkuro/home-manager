@@ -22,7 +22,7 @@ in
             core.editor = "nvim";
             color.ui = "auto";
             init.defaultBranch = "main";
-            # github.com auth follows gh's active account (`gh auth switch`); "" drops osxkeychain
+            # GitHub remotes are HTTPS through gh (why: docs/git-auth.md); "" drops osxkeychain
             credential."https://github.com".helper = [ "" "!${ghBin} auth git-credential" ];
             # the work orgs get the work token whichever account is active: git picks the helper by URL prefix
             credential."https://github.com/42pedago".helper = [ "" workHelper ];
