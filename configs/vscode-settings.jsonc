@@ -25,7 +25,16 @@
     "extensions.autoUpdate": "off",
     "extensions.ignoreRecommendations": true,
     "files.associations": {
-        "*.gs": "javascript" // Google Apps Script
+        "*.gs": "javascript", // Google Apps Script
+        // config files VS Code does not recognize by name
+        "**/ghostty/config": "properties", // key = value, # comments
+        ".clang-format": "yaml",
+        "clang-format": "yaml", // hm's configs/ copy
+        "gitignore": "ignore", // hm's configs/ copy
+        "**/git/ignore": "ignore", // global gitignore (~/.config/git/ignore)
+        "flake.lock": "json",
+        "*.plist": "xml", // text plists; binary ones still open as binary
+        "*.mobileconfig": "xml"
     },
     "files.autoSave": "onFocusChange",
     "files.insertFinalNewline": true,
