@@ -114,6 +114,20 @@ doctor() {
         _item "if already added: gh auth refresh -s read:ssh_signing_key (lets doctor verify it)"
         _issues=$((_issues + 1))
     fi
+    # An explicit remote pushurl skips the work-org push block (git.nix pushInsteadOf): flag any
+    local _pushurls
+    _pushurls=$(find "$HOME/Documents" "$HOME/.config" -name node_modules -prune -o -name .git -type d -prune \
+        -exec sh -c 'for d; do printf "%s/config\n" "$d"; done' sh {} + 2> /dev/null |
+        tr '\n' '\0' | xargs -0 grep -lE '^[[:space:]]*pushurl[[:space:]]*=.*github\.com[:/](42pedago|42learners)/' 2> /dev/null)
+    if [ -z "$_pushurls" ]; then
+        _done "no push URL to a work org"
+    else
+        _skip "push URL to a work org (skips the push block)"
+        while read -r _f; do
+            _item "${_f%/.git/config}: git config --unset-all remote.<name>.pushurl"
+        done <<< "$_pushurls"
+        _issues=$((_issues + 1))
+    fi
     # Personal server — the work profile never needs it
     if [ "$HM_PROFILE" = PERSONAL ]; then
         if ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new hetzner true 2> /dev/null; then
