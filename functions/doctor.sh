@@ -262,6 +262,37 @@ EOF
         done <<< "$(find -H "$_agents" -maxdepth 1 -name 'com.darrenkuro.*.plist' 2> /dev/null)"
     fi
 
+    # --- Backups run by hand (monthly reminder): flag the newest archive past 35 days.
+    # anki-backup copies with cp -p, so its mtime is when Anki wrote the backup.
+    if [ "$HM_PROFILE" = PERSONAL ]; then
+        local _bk_kind _dir _newest _days _bk="" _bkbad=()
+        for _bk_kind in "anki backup-*.colpkg" "logbook logbook-[0-9]*.db"; do
+            _dir="$_BACKUP_ROOT/${_bk_kind%% *}"
+            if [ ! -d "$_dir" ]; then
+                _warn "${_bk_kind%% *}-backup: can't tell (no $(_tilde "$_dir"); Dropbox not synced?)"
+                continue
+            fi
+            _newest=$(find "$_dir" -maxdepth 1 -name "${_bk_kind#* }" -exec /usr/bin/stat -f %m {} + 2> /dev/null | sort -n | tail -1)
+            if [ -z "$_newest" ]; then
+                _bkbad+=("${_bk_kind%% *}: no archive in $(_tilde "$_dir")")
+                continue
+            fi
+            _days=$((($(date +%s) - _newest) / 86400))
+            if [ "$_days" -gt 35 ]; then
+                _bkbad+=("${_bk_kind%% *}: newest archive ${_days}d old")
+            else
+                _bk="$_bk, ${_bk_kind%% *} ${_days}d"
+            fi
+        done
+        if [ ${#_bkbad[@]} -gt 0 ]; then
+            _skip "backups older than 35 days"
+            for _bk_kind in "${_bkbad[@]}"; do _item "$_bk_kind → run: ${_bk_kind%%:*}-backup"; done
+            _issues=$((_issues + 1))
+        elif [ -n "$_bk" ]; then
+            _done "backups (newest: ${_bk#, } old)"
+        fi
+    fi
+
     # --- WakaTime API key (secret — never in the repo; nothing tracks without it)
     if grep -q "^api_key" "${WAKATIME_HOME:-$HOME/.local/state/wakatime}/.wakatime.cfg" 2> /dev/null; then
         _done "WakaTime API key"
