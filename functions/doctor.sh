@@ -213,6 +213,55 @@ EOF
         _done "disk: ${_free#* } GB free (${_free%% *}%)"
     fi
 
+    # --- Scheduled jobs: each com.darrenkuro.* agent the active nix-darwin generation declares
+    # (modules/services/*/darwin.nix). Loaded, last exit 0, log written within twice its period
+    # (StartInterval, else the coarsest StartCalendarInterval key). None here → no line.
+    # -H: nix-darwin links LaunchAgents/ itself when it holds any agent.
+    local _agents=/run/current-system/user/Library/LaunchAgents _plist _label _job _out _code _st _log _every _age
+    if [ ! -d "$_agents" ]; then
+        _warn "scheduled jobs: can't tell (no $_agents)"
+    else
+        while read -r _plist; do
+            [ -n "$_plist" ] || continue
+            _label=${_plist##*/}
+            _label=${_label%.plist}
+            _job="job ${_label#com.darrenkuro.}"
+            if ! _out=$(launchctl print "gui/$UID/$_label" 2> /dev/null); then
+                _skip "$_job: not loaded"
+                _item "run: launchctl bootstrap gui/\$UID ~/Library/LaunchAgents/$_label.plist"
+                _issues=$((_issues + 1))
+                continue
+            fi
+            _code=$(printf '%s\n' "$_out" | sed -n 's/^[[:space:]]*last exit code = //p' | head -1)
+            _log=$(plutil -extract StandardOutPath raw -o - "$_plist" 2> /dev/null)
+            _every=$(plutil -extract StartInterval raw -o - "$_plist" 2> /dev/null) ||
+                _every=$(plutil -extract StartCalendarInterval json -o - "$_plist" 2> /dev/null | jq -r '
+                    [if type == "array" then .[] else . end | keys[]] |
+                    if index("Month") then 31622400 elif index("Day") then 2678400
+                    elif index("Weekday") then 604800 elif index("Hour") then 86400 else 3600 end' 2> /dev/null)
+            _age="" _st="exit $_code"
+            [ "$_code" = "(never exited)" ] && _st="not exited yet"
+            [ -f "$_log" ] && _age=$(($(date +%s) - $(/usr/bin/stat -f %m "$_log")))
+            if [ -z "$_code" ]; then
+                _warn "$_job: can't tell (launchctl print shows no last exit code)"
+            elif [ "$_code" != 0 ] && [ "$_code" != "(never exited)" ]; then
+                _skip "$_job: last exit $_code"
+                _item "read: tail $(_tilde "${_log:-?}")"
+                _issues=$((_issues + 1))
+            elif [ -z "$_every" ] || [ -z "$_log" ]; then
+                _done "$_job (loaded, $_st)"
+            elif [ -z "$_age" ]; then
+                _warn "$_job: can't tell (no log at $(_tilde "$_log"))"
+            elif [ "$_age" -gt $((2 * _every)) ]; then
+                _skip "$_job: log last written $(_span "$_age") ago (runs every $(_span "$_every"))"
+                _item "read: launchctl print gui/\$UID/$_label; tail $(_tilde "$_log")"
+                _issues=$((_issues + 1))
+            else
+                _done "$_job ($_st, log $(_span "$_age") old, every $(_span "$_every"))"
+            fi
+        done <<< "$(find -H "$_agents" -maxdepth 1 -name 'com.darrenkuro.*.plist' 2> /dev/null)"
+    fi
+
     # --- WakaTime API key (secret — never in the repo; nothing tracks without it)
     if grep -q "^api_key" "${WAKATIME_HOME:-$HOME/.local/state/wakatime}/.wakatime.cfg" 2> /dev/null; then
         _done "WakaTime API key"

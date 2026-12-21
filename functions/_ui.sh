@@ -24,4 +24,15 @@ typeset -g _BACKUP_ROOT="$HOME/Library/CloudStorage/Dropbox/_backup/claude" \
     _ANKI_PROFILE="$HOME/Library/Application Support/Anki2/Darren Kuro"
 
 # tilde-abbreviate a path for display
-_tilde() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac }
+_tilde() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
+
+# seconds as a short span: 42m, 5h, 3d
+_span() {
+    if [ "$1" -lt 7200 ]; then
+        printf '%dm' $(($1 / 60))
+    elif [ "$1" -lt 172800 ]; then
+        printf '%dh' $(($1 / 3600))
+    else
+        printf '%dd' $(($1 / 86400))
+    fi
+}
