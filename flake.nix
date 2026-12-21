@@ -32,7 +32,7 @@
     };
   };
 
-  outputs = {
+  outputs = inputs @ {
     nixpkgs,
     nix-darwin,
     home-manager,
@@ -46,6 +46,8 @@
     lib = nixpkgs.lib;
     hmExtraArgs = {
       inherit claude-plugins-official remotion-skills claude-config bocal drill;
+      # every input, so modules/system/flake-inputs.nix can keep their sources from GC
+      flakeInputs = builtins.removeAttrs inputs [ "self" ];
     };
 
     # Machine identity — the single source of truth. Every target below and

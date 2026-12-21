@@ -178,6 +178,7 @@ in
     imports = [
         ./modules/system/aliases.nix
         ./modules/system/env.nix
+        ./modules/system/flake-inputs.nix
 
         ./modules/apps/starship.nix
         ./modules/apps/git.nix
