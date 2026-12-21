@@ -102,19 +102,6 @@ doctor() {
         fi
     fi
 
-    # --- System disk: under 10% free slows Spotlight, Time Machine and nix builds
-    local _free
-    _free=$(df -Pk /System/Volumes/Data 2> /dev/null | awk 'NR == 2 { printf "%d %.0f", 100 - $5, $4 / 1048576 }')
-    if [ -z "$_free" ]; then
-        _warn "disk: can't tell (df gave nothing for the Data volume)"
-    elif [ "${_free%% *}" -lt 10 ]; then
-        _skip "disk: ${_free#* } GB free (${_free%% *}%)"
-        _item "run: clean, or see the disk task (~/Documents/tasks/2026-12-disk)"
-        _issues=$((_issues + 1))
-    else
-        _done "disk: ${_free#* } GB free (${_free%% *}%)"
-    fi
-
     # --- SSH key: per machine (flake.nix `machines.<m>.sshKey`), used for GitHub
     # auth + commit signing and the hetzner deploy user. Read the effective path
     # from git so this check can't drift from git.nix.
@@ -167,6 +154,19 @@ doctor() {
             _item "append $_key to deploy's ~/.ssh/authorized_keys on hetzner (from an already-authorized machine)"
             _issues=$((_issues + 1))
         fi
+    fi
+
+    # --- System disk: under 10% free slows Spotlight, Time Machine and nix builds
+    local _free
+    _free=$(df -Pk /System/Volumes/Data 2> /dev/null | awk 'NR == 2 { printf "%d %.0f", 100 - $5, $4 / 1048576 }')
+    if [ -z "$_free" ]; then
+        _warn "disk: can't tell (df gave nothing for the Data volume)"
+    elif [ "${_free%% *}" -lt 10 ]; then
+        _skip "disk: ${_free#* } GB free (${_free%% *}%)"
+        _item "run: clean, or see the disk task (~/Documents/tasks/2026-12-disk)"
+        _issues=$((_issues + 1))
+    else
+        _done "disk: ${_free#* } GB free (${_free%% *}%)"
     fi
 
     # --- WakaTime API key (secret — never in the repo; nothing tracks without it)
@@ -224,7 +224,8 @@ doctor() {
         fi
     fi
 
-    # Brave Sync is per browser profile; each must be in the chain with "Sync everything".
+    # Brave Sync is per browser profile; each must be in the chain with "Sync everything",
+    # except one named "personal", which may stay off.
     local _brave="$HOME/Library/Application Support/BraveSoftware/Brave-Browser" _p _state _off=""
     if [ -d "/Applications/Brave Browser.app" ] && [ -d "$_brave" ]; then
         while read -r _p; do
@@ -233,10 +234,11 @@ doctor() {
             [ -z "$_state" ] && {
                 _off="$_off ${_p##*/}(can't read)"; continue
             }
+            [ "$(printf '%s' "${_state%%$'\t'*}" | tr '[:upper:]' '[:lower:]')" = personal ] && continue
             [ "${_state#*$'\t'}" = $'true\ttrue' ] || _off="$_off ${_state%%$'\t'*}"
         done <<< "$(find "$_brave" -maxdepth 1 \( -name Default -o -name 'Profile *' \) -type d)"
         if [ -z "$_off" ]; then
-            _done "Brave Sync (every profile, Sync everything)"
+            _done "Brave Sync (every profile but personal, Sync everything)"
         else
             _skip "Brave Sync off in profile(s):$_off"
             _item "in that profile: brave://settings/braveSync/setup → join the chain, turn on Sync everything"
