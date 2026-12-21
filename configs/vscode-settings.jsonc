@@ -27,7 +27,7 @@
     "files.associations": {
         "*.gs": "javascript", // Google Apps Script
         // config files VS Code does not recognize by name
-        "**/ghostty/config": "properties", // key = value, # comments
+        "*.ghostty": "properties", // Ghostty config: key = value, # comments
         ".clang-format": "yaml",
         "clang-format": "yaml", // hm's configs/ copy
         "gitignore": "ignore", // hm's configs/ copy
