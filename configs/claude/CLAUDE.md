@@ -92,6 +92,10 @@ Not in a project: the global to-do list and cross-project notes live in `~/Docum
   never push to any other repo or as any other account unless Darren asks for that exact push, and never
   force-push. A repo's CLAUDE.md may tighten this (hm: commit before `re`), never loosen it
 - **Autonomous**: Fix bugs and failing CI without hand-holding
+- **Deletions last** (2026-12-22): `rm` can prompt even in bypass mode, and a prompt stalls an unattended
+  (overnight) run until morning. In any long autonomous session, run no `rm` mid-session: note each path to
+  delete and work around it (write to a new path, use the scratchpad); delete them all in one batch as the
+  session's very last step, so any prompt comes only after the work is done
 
 ### Process Management
 
