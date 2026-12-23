@@ -645,3 +645,117 @@ Per step:
 BLOCKED: none. PENDING DELETIONS (reviewer's, all in the session scratchpad): `mut-tilde`, `mut-archnest`,
 `mut-archglobal`, `mut-tidyglobal`, `mut-tidyinuse`, `mut-tidynix`, `mut-glocname`, `mut-spanb`, `tidy.old`,
 `tidy.new`, `o.s`, `n.s`, `drv.txt`, `git-init.base.sh`, `nested.zsh`.
+
+## Review: steps 8–15 (round 1)
+
+Reviewed `7881c18..0fed61e` on 2026-12-23 (review fixes R1–R5, steps 8–15). Verdict: nothing blocking; one medium
+finding in the drift check (R6, a false negative that the plan's own wording asked for), one low (R7), two nits
+(R8, R9), one note for Darren (R10). Both fixes and both new tests below were tried on a staged copy.
+
+Checked by running:
+
+- `scripts/check.sh --fast` all green (3.5 s). `zsh -f tests/functions.zsh`: 23 passed, 0 failed, 0 skipped; no
+  `hm-tests.*` left in `$TMPDIR`; the harness points `XDG_CACHE_HOME` into the sandbox, so the tests never touch the
+  real `~/.cache/hm`. The full `check.sh` (six nix evals) was not run.
+- `doctor` once, with `warn_create_global`: exit 0, 18.4 s (first run after a commit, one eval), nothing created
+  globally. ● repo clean, ● applied, ▲ `c2783d6`, ▲ hetzner reboot pending (dbus, libc6, linux-base), "all checks
+  passed". The cache was re-keyed from `74adc44…` to `0fed61e…`. Its outPath (`…49a6lxjy…`) is the step-0 baseline
+  of `homeConfigurations.mac`, so that config is unchanged; the other five were not evaluated again.
+- Step 8 is a pure move: `doctor.sh` at `c9fb873` and `4d23c29` with indentation stripped differ only in the
+  function wrappers, `_doctor_key_path`, the call list and `local _f`.
+- Read-only ssh: the iMac is still at `c2ef82d`, clean, no `~/.cache/hm`; hetzner at `ea1ddc1`, no `~/.cache/hm`.
+  On hetzner `zsh -lc` sets `HM`, `HM_TAG=LINUX`, `HM_PROFILE=SERVER`, `HM_NAME=HETZNER`; `nix jq git gh stat
+  readlink cksum awk timeout` are on PATH; `user.signingKey` is set; the `current-home` link exists and
+  `stat -c %Y` reads it; `origin` is HTTPS to a public repo, so the fetch needs no credential.
+- Step 14 counts reproduced from the history file: `gi` 8 (last 2026-09-28), `pull` 3 (last 2026-02-02),
+  `git-init`, `gloc`, `sync-local`, `sync-cloud` 0; no caller beyond the ones in the table.
+- Commits: house format, no body, author and committer darrenkuro, `main` level with `origin/main`; `dprint check`
+  clean on every changed file dprint covers.
+
+Linux paths, by reading (ft: hm, gh, key, disk, wakatime, reboot; hetzner: hm, key file, server): no macOS-only
+command is reachable. `security` sits behind `HM_TAG = MAC` in `_doctor_locked`; `/usr/bin/stat -f`, `date -r`,
+`defaults`, `plutil`, `launchctl`, `bioutil`, `pgrep -xq`, `softwareupdate`, `sysctl` are all in Mac-only parts;
+`_doctor_mtime` uses `stat -c %Y` on Linux. Not checked: a real run on ft or hetzner, and `nix eval` on hetzner
+(Determinate Nix 3.23; a failure there is a ▲, not a ✗). The Linux branches of `_doctor_reboot`, `_doctor_disk` and
+`_doctor_mtime` have no test (the todo item "run `doctor` on ft and hetzner once" covers them).
+
+Per step:
+
+- **Review fixes R1–R5** (`cf8e1e7`, `0c72b86`, `2b25466`, `96b6040`): PASS, applied as written.
+- **Step 8** (`4d23c29`): PASS.
+- **Step 9** (`406112b`): PASS. No `_skip` is left in `doctor.sh`; `_issues` changes in `_doctor_bad` only; the
+  return code is 1 with a count, 0 without, 2 on usage.
+- **Step 10** (`b5b46d3`): PASS, one nit. The part list per machine matches the plan's table (and the test). The
+  implementer's summary fix is right: a failed unit no longer prints "no failed units" beside it.
+  - **R9** (nit) `functions/doctor.sh:331,340`: on ft the two fix lines say `pbcopy < <key>`, a macOS command. Fix:
+    after line 320 add `local _show="pbcopy < $_key"` and `[ "$HM_TAG" = LINUX ] && _show="cat $_key"`, and write
+    `($_show)` in place of `(pbcopy < $_key)` in both lines.
+- **Step 11** (`5913d4f`): PASS. Hints are ▲ and never counted, on the Mac, on ft and in the server report.
+- **Step 12** (`74adc44`): one medium, one low, one nit. The store-path comparison and the cache are sound: the key
+  (HEAD plus the checksum of `git diff HEAD`) covers everything the flake reads (tracked files, staged new files;
+  a binary edit changes the diff's `index` line), every input is locked, and an interrupted eval leaves only the
+  key. Cost: one eval of about 4 s after every commit (docs-only ones too), one fetch per run.
+  - **R6** (medium) `functions/doctor.sh:155`: the `return 0` after "applied by sure" skips `_doctor_hm_system`.
+    After a `sure`, a commit that touches only the system half (a cask in `darwin.nix`) changes neither home
+    generation, so doctor says ● "applied by sure" and nothing else until the next `re`: the one moment the hint
+    is needed. Step 12 item 3 asked for this ("only when the darwin attr was not needed or did not settle it"),
+    so it is the plan's mistake, not the implementer's. Fix: delete line 155 (line 168 already returns 0). Add
+    this test after `test_doctor_hm_system`; it fails on `0fed61e` and passes with the fix:
+
+    ```zsh
+    # After a sure, a commit that only touches the system half still gets its hint
+    test_doctor_hm_sure_hint() {
+        mac_only
+        jq() { :; }
+        load_one doctor.sh
+        hm_repo hmh
+        /bin/rm -f $SANDBOX/nix.fail # left behind by test_doctor_hm_applied
+        hm_nix
+        local r=$SANDBOX/hmh/repo link=$SANDBOX/hmh/current-home sys=$SANDBOX/hmh/system out
+        ln -s /nix/store/ddd-home $link
+        ln -s system-1-link $sys
+        touch -h -t 202001010000 $sys
+        print -n /nix/store/hhh-home > $SANDBOX/nix.home
+        print -n /nix/store/ddd-home > $SANDBOX/nix.darwin
+        print d > $r/darwin.nix && g -C $r add darwin.nix && g -C $r commit -qm "add a cask"
+        HM_NAME=MAC
+        out=$(hm_doc _doctor_hm_applied $r $link /nonexistent $sys)
+        has "$out" "● hm applied (applied by sure)"
+        has "$out" "▲ 1 commit(s) since the last sure (2020-01-01) touch the system half"
+        has "$out" "n=0"
+    }
+    ```
+  - **R7** (low) `functions/doctor.sh:114`: when the fetch fails (offline) and nothing was behind at the last
+    fetch, the line reads ● "hm repo (clean, pushed, up to date)" with no sign that it could not look. Fix, line
+    114: `_done "hm repo (clean, pushed, up to date${_stale:+ as of the last fetch})"`. Test, after
+    `test_doctor_hm_repo`; fails on `0fed61e`, passes with the fix:
+
+    ```zsh
+    # A failed fetch never reads as plain "up to date"
+    test_doctor_hm_repo_offline() {
+        jq() { :; }
+        load_one doctor.sh
+        hm_repo hmo
+        mv "$SANDBOX/hmo/origin.git" "$SANDBOX/hmo/gone.git"
+        has "$(hm_doc _doctor_hm_repo $SANDBOX/hmo/repo)" "● hm repo (clean, pushed, up to date as of the last fetch)"
+    }
+    ```
+  - **R8** (nit) `functions/doctor.sh:199`: `date -r <epoch>` is BSD only (GNU `date -r` wants a file), and this
+    file already pins `/usr/bin/stat` because a Nix GNU tool can come first on PATH (GNU `sed` does). Fix:
+    `/bin/date -r "$_since" +%Y-%m-%d`.
+  - Not a finding, to watch: the ▲ system hint clears only if `sure` rewrites the `/nix/var/nix/profiles/system`
+    link even when the system did not change. After the next `sure`, the `c2783d6` line should be gone; if it
+    stays, write a lesson.
+- **Step 13** (`0b9e2ef`): PASS, one note. The wrapper is two ssh calls and writes nothing; a host starting with
+  `-` is refused as a flag (no ssh option injection); 127 becomes "pull hm on <host>".
+  - **R10** (note, Darren's call; default: accept) once hm is pulled on a remote, `doctor <host>` runs the full
+    doctor there, which is not write-free: `git fetch` in that machine's hm repo, the cache files
+    `~/.cache/hm/doctor-want-<machine>` and `.err`, and one `nix eval` per new key (it copies the flake source
+    into that machine's store). The same happens locally; it follows from step 12 running on every machine. The
+    overnight run itself wrote nothing on the iMac or hetzner (both still run the old doctor).
+- **Step 14** (`d503446`): PASS. Report only, no code change; the verdicts wait for Darren.
+- **Step 15** (`0fed61e`): PASS. Status line, todo items and the two lessons match what happened.
+
+BLOCKED: none. PENDING DELETIONS (reviewer's, all in the session scratchpad): `d8.old`, `d8.new`, `doctor.out`,
+`doctor.err`, and the directory `rv/` (a staged copy of `functions`, `scripts`, `tests`, plus `extra.zsh`,
+`extra2.zsh`, `doctor.fixed.sh`, `review.md`).
