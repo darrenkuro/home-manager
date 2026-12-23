@@ -195,7 +195,7 @@ _doctor_hm_system() {
     [ -n "$_since" ] || return 0
     _n=$(git -C "$_hm" rev-list --count --since="@$_since" HEAD -- "${_paths[@]}" 2> /dev/null)
     [ "${_n:-0}" -gt 0 ] || return 0
-    _warn "$_n commit(s) since the last sure ($(date -r "$_since" +%Y-%m-%d)) touch the system half"
+    _warn "$_n commit(s) since the last sure ($(/bin/date -r "$_since" +%Y-%m-%d)) touch the system half"
     while read -r _c; do
         _item "$_c"
     done <<< "$(git -C "$_hm" log -5 --since="@$_since" --format='%h %s' -- "${_paths[@]}")"
@@ -317,6 +317,8 @@ _doctor_key_path() {
 _doctor_key() {
     local _key
     _key=$(_doctor_key_path)
+    local _show="pbcopy < $_key"
+    [ "$HM_TAG" = LINUX ] && _show="cat $_key"
     if [ -f "$_key" ]; then
         _done "ssh key present (${_key/#$HOME/~})"
     else
@@ -327,7 +329,7 @@ _doctor_key() {
     if ssh -o BatchMode=yes -o ConnectTimeout=5 -T git@github.com 2>&1 | grep -q "successfully authenticated"; then
         _done "GitHub SSH auth"
     else
-        _doctor_bad "GitHub SSH auth" "GitHub → Settings → SSH and GPG keys → New SSH key → Authentication Key (pbcopy < $_key)"
+        _doctor_bad "GitHub SSH auth" "GitHub → Settings → SSH and GPG keys → New SSH key → Authentication Key ($_show)"
     fi
     # Signing-key registration is what makes commits show "Verified". The per-user
     # list is public, so the gh token needs no extra scope.
@@ -336,7 +338,7 @@ _doctor_key() {
     elif _doctor_locked; then
         _warn "GitHub signing key registration: can't tell (keychain locked over ssh)"
     else
-        _doctor_bad "GitHub signing key registration" "GitHub → Settings → SSH and GPG keys → New SSH key → Signing Key (pbcopy < $_key)"
+        _doctor_bad "GitHub signing key registration" "GitHub → Settings → SSH and GPG keys → New SSH key → Signing Key ($_show)"
     fi
 }
 
