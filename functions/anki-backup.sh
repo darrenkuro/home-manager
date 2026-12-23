@@ -16,11 +16,28 @@ _check_preamble || return 0
 # exportPackage forces a one-way AnkiWeb sync. The automatic backups carry no
 # media, hence the rsync. The live collection.anki2 is never touched.
 # Restore: `anki-restore`. Design: hm `.claude/_archive/architecture-anki-setup.md`.
+# A real run reports ok or fail to the Hetzner status store (_status_put, stale
+# after 35 days, the age doctor flags).
 # ─────────────────────────────────────────────────────────────────────────────
 anki-backup() {
     _help "$0" "$@" && return 0
-    local dry_run=false
+    local dry_run=false rc newest
     _flags "anki-backup [--dry-run]" dry_run=--dry-run,-n -- "$@" || return
+    _anki_backup "$dry_run"
+    rc=$?
+    $dry_run && return "$rc"
+    if [ "$rc" -eq 0 ]; then
+        newest=$(command ls -t "$_BACKUP_ROOT/anki"/backup-*.colpkg | head -1)
+        _status_put anki-backup ok 3024000 "${newest##*/}"
+    else
+        _status_put anki-backup fail 3024000 "exit $rc"
+    fi
+    return "$rc"
+}
+
+# _anki_backup <dry_run>: the copy itself, true or false
+_anki_backup() {
+    local dry_run=$1
     local src="$_ANKI_PROFILE"
     local dst="$_BACKUP_ROOT/anki"
     local newest

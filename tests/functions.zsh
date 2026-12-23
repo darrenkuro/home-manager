@@ -601,14 +601,20 @@ test_status_put() {
     eq "$(<$SANDBOX/ssh.args)" "" "work sends nothing"
 }
 
-# anki-backup and logbook-backup prune for real inside the sandbox: 2 of each kind stay
+# anki-backup and logbook-backup prune for real inside the sandbox: 2 of each kind stay;
+# a real run reports its result to the status store, a dry run or a usage error does not
 test_backup_prune() {
     mac_only
     load_one anki-backup.sh
     load_one logbook-backup.sh
     ((${+functions[anki-backup]} && ${+functions[logbook-backup]})) || exit 77 # rsync, sqlite3 or tar missing
     [[ $_BACKUP_ROOT == "$SANDBOX"/* && $_ANKI_PROFILE == "$SANDBOX"/* ]] || { print "guard: $_BACKUP_ROOT"; exit 99; }
-    local dst=$_BACKUP_ROOT/anki out
+    local dst=$_BACKUP_ROOT/anki out calls=$SANDBOX/ssh.calls
+    ssh() { print -r -- "${@[6,-1]} <$(cat)>" >> "$calls"; return 1; }
+    anki-backup 2> /dev/null && { print "no backups yet, yet anki-backup succeeded"; exit 1; }
+    anki-backup --bogus 2> /dev/null
+    eq "$(<$calls)" "status-put mac anki-backup fail 3024000 - <exit 1>" "anki failure reported, usage error not"
+    : > "$calls"
     mkdir -p "$_ANKI_PROFILE/backups" "$_ANKI_PROFILE/collection.media" "$dst"
     print m > "$_ANKI_PROFILE/collection.media/m.mp3"
     print new > "$_ANKI_PROFILE/backups/backup-2026-01-05.colpkg"
@@ -620,7 +626,10 @@ test_backup_prune() {
     done
     out=$(anki-backup --dry-run)
     eq "$(print -r -- "$dst"/*.colpkg(:t))" "backup-2026-01-01.colpkg backup-2026-01-02.colpkg backup-2026-01-03.colpkg" "anki dry run keeps all"
+    eq "$(<$calls)" "" "anki dry run reports nothing"
     out=$(anki-backup) || { print -r -- "$out"; exit 1; }
+    eq "$(<$calls)" "status-put mac anki-backup ok 3024000 - <backup-2026-01-05.colpkg>" "anki ok reported"
+    : > "$calls"
     has "$out" "pruned : backup-2026-01-02.colpkg"
     has "$out" "pruned : backup-2026-01-01.colpkg"
     eq "$(print -r -- "$dst"/*.colpkg(:t))" "backup-2026-01-03.colpkg backup-2026-01-05.colpkg" "anki keeps 2"
