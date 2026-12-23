@@ -19,6 +19,7 @@ _check_preamble || return 0
 #   CRF=26 vcompress "clip.mp4"
 #   HEIGHT=0 vcompress "screencast.mp4"
 vcompress() {
+    _help "$0" "$@" && return 0
     local script="$HOME/.config/claude/skills/video/scripts/compress.sh"
     if [[ ! -x "$script" ]]; then
         echo "vcompress: skill script not found at $script" >&2

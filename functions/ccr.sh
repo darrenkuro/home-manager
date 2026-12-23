@@ -14,6 +14,7 @@ _check_preamble || return 0
 #   $1  - full session ID (UUID)
 #   $@  - extra args forwarded verbatim to `claude`
 ccr() {
+    _help "$0" "$@" && return 0
     local id="$1"
     local root="${CLAUDE_CONFIG_DIR:-$HOME/.config/claude}/projects"
     [ -z "$id" ] && {

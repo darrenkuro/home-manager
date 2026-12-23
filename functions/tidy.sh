@@ -104,6 +104,7 @@ _tidy_clear_contents() {
 #     a cache is only safe to delete while its owner is not using it.
 # ─────────────────────────────────────────────────────────────────────────────
 tidy() {
+    _help "$0" "$@" && return 0
     local dry_run=false ds_store=false arg
     for arg in "$@"; do
         case "$arg" in

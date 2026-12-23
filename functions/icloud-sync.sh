@@ -4,7 +4,10 @@ _check_preamble || return 0
 
 # Force-download a file (or every file under a directory) from iCloud,
 # so it's materialized locally instead of evicted/"online-only".
+#
+#   sync-local <path>
 sync-local() {
+    _help "$0" "$@" && return 0
     swift -e '
     import Foundation
     let p = CommandLine.arguments[1]
@@ -24,7 +27,10 @@ sync-local() {
 }
 
 # Evict the local copy of an iCloud file (keep it cloud-only).
+#
+#   sync-cloud <file>
 sync-cloud() {
+    _help "$0" "$@" && return 0
     swift -e '
     import Foundation
     try FileManager.default.evictUbiquitousItem(at: URL(fileURLWithPath: CommandLine.arguments[1]))

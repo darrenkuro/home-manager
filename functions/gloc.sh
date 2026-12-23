@@ -17,7 +17,11 @@ _gloc_repo_url() {
     fi
 }
 
+# gloc <repo-url | user/repo>
+# Count a GitHub repo's lines of code: shallow-clone it into a temp dir, run
+# tokei, remove the clone. A bare user/repo means https://github.com/user/repo.
 gloc() {
+    _help "$0" "$@" && return 0
     setopt localoptions nounset pipefail
 
     if [[ $# -lt 1 ]]; then

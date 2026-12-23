@@ -38,3 +38,39 @@ _span() {
         printf '%dd' $(($1 / 86400))
     fi
 }
+
+# _help <command> "$@": print <command>'s header comment and return 0 when the first
+# argument is -h or --help, else return 1. Every public command starts with
+#   _help "$0" "$@" && return 0
+# The header is the comment block right above `<command>() {`, or the file's first
+# comment block when nothing sits right above it; rule lines (# ───) and shellcheck
+# directives are left out. Builtins only, so it runs before any side effect.
+# shellcheck disable=SC2154  # functions_source is zsh's map of function → defining file
+_help() {
+    case "${2-}" in -h | --help) ;; *) return 1 ;; esac
+    local file="${functions_source[$1]-}" line block="" first="" gap="" found=false
+    if [ -r "$file" ]; then
+        while IFS= read -r line; do
+            case "$line" in
+                "$1() {"*) found=true && break ;;
+                "# ─"* | "# shellcheck"*) ;;
+                "#"*)
+                    line=${line#\#} && line=${line# }
+                    if [ -z "$line" ]; then
+                        [ -n "$block" ] && gap+=$'\n'
+                    else
+                        block+="$gap$line"$'\n' && gap=""
+                    fi
+                    ;;
+                *)
+                    [ -z "$first" ] && first=$block
+                    block="" gap=""
+                    ;;
+            esac
+        done < "$file"
+    fi
+    $found && [ -z "$block" ] && block=$first
+    $found && [ -n "$block" ] || block="$1: no header comment found"$'\n'
+    printf '%s' "$block"
+    return 0
+}

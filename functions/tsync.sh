@@ -159,6 +159,7 @@ _tsync_db_ok() {
 }
 
 tsync() {
+    _help "$0" "$@" && return 0
     local peer=work
     local log="$HOME/Library/Logs/unison.log"
     local rc=0 claude=0 arg

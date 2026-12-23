@@ -7,6 +7,7 @@ _check_preamble || return 0
 # `clean` muscle-memory working. On the ft box (Linux — `tidy` is MAC-only) it
 # falls back to a minimal, dependency-free $HOME scrub.
 clean() {
+    _help "$0" "$@" && return 0
     if command -v tidy > /dev/null 2>&1; then
         tidy "$@"
         return

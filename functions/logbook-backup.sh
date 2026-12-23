@@ -18,6 +18,7 @@ _check_preamble || return 0
 # Ad-hoc pre-migration snapshots stay at the _backup/claude root (another kind).
 # ─────────────────────────────────────────────────────────────────────────────
 logbook-backup() {
+    _help "$0" "$@" && return 0
     local dry_run=false arg
     for arg in "$@"; do
         case "$arg" in

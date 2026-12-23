@@ -16,6 +16,7 @@ _check_preamble || return 0
 #   awake -t 3600     # one hour, in the background
 #   awake make re     # only while the build runs
 awake() {
+    _help "$0" "$@" && return 0
     local PID_FILE="/tmp/awake.pid"
 
     if [ "$1" = lid ]; then

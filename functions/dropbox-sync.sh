@@ -45,6 +45,15 @@ _dbx_sync() {
     "$bin" "$@"
 }
 
-dbx-status() { _dbx_sync status "$@"; }
-dbx-cloud() { _dbx_sync online "$@"; }
-dbx-local() { _dbx_sync offline "$@"; }
+dbx-status() {
+    _help "$0" "$@" && return 0
+    _dbx_sync status "$@"
+}
+dbx-cloud() {
+    _help "$0" "$@" && return 0
+    _dbx_sync online "$@"
+}
+dbx-local() {
+    _help "$0" "$@" && return 0
+    _dbx_sync offline "$@"
+}

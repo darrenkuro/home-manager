@@ -108,13 +108,15 @@ required_tools() {
 # Which public commands each machine gets. Derived from the INSTALL_TAG /
 # INSTALL_PROFILE lines of functions/*.sh; with every REQUIRED_TOOLS name
 # stubbed, the result does not depend on what this machine has installed.
+typeset -A load_want=(
+    "MAC PERSONAL MAC" "anki-backup anki-restore archive awake backup btreset ccr claude-usage clean clipreset dbx-cloud dbx-local dbx-status doctor git-init gloc lman logbook-backup noise pull run search sync-cloud sync-local tidy tsync upgrade vcompress work"
+    "MAC WORK MAC-WORK" "archive awake backup ccr claude-usage clean doctor git-init gloc lman noise pull run search sync-cloud sync-local tidy upgrade vcompress work"
+    "LINUX PERSONAL FT" "clean doctor git-init gloc pull run vcompress"
+    "LINUX SERVER HETZNER" "clean doctor git-init pull"
+)
+
 test_load() {
-    local -A want=(
-        "MAC PERSONAL MAC" "anki-backup anki-restore archive awake backup btreset ccr claude-usage clean clipreset dbx-cloud dbx-local dbx-status doctor git-init gloc lman logbook-backup noise pull run search sync-cloud sync-local tidy tsync upgrade vcompress work"
-        "MAC WORK MAC-WORK" "archive awake backup ccr claude-usage clean doctor git-init gloc lman noise pull run search sync-cloud sync-local tidy upgrade vcompress work"
-        "LINUX PERSONAL FT" "clean doctor git-init gloc pull run vcompress"
-        "LINUX SERVER HETZNER" "clean doctor git-init pull"
-    )
+    local -A want=("${(@kv)load_want}")
     local machine out
     for machine in "${(@k)want}"; do
         out=$(
@@ -127,6 +129,71 @@ test_load() {
         ) || { print -r -- "$machine: $out"; exit 1; }
         eq "$out" "${want[$machine]}" "$machine"
     done
+}
+
+# Every command answers -h and --help with its header and status 0, before any
+# side effect: the _help call is its first line, and it runs with the tool stubs
+# gone and PATH an empty dir, so reaching any other command would show on stderr.
+test_help() {
+    setopt localoptions extendedglob
+    local machine out
+    mkdir -p "$SANDBOX/empty-bin"
+    for machine in "${(@k)load_want}"; do
+        out=$(
+            stub_tools
+            load ${=machine} > /dev/null 2>&1
+            local c flag text first
+            for c in $(required_tools); do unfunction $c 2> /dev/null; done
+            PATH=$SANDBOX/empty-bin
+            for c in ${=load_want[$machine]}; do
+                first=${${(f)functions[$c]}[1]##[[:space:]]#}
+                [[ $first == '_help "$0" "$@" && return 0' ]] || { print -r -- "$c: first line: $first"; exit 1; }
+                for flag in --help -h; do
+                    text=$($c $flag 2> "$SANDBOX/help.err") || { print -r -- "$c $flag: exit $?"; exit 1; }
+                    [[ -s $SANDBOX/help.err ]] && { print -r -- "$c $flag: stderr: $(<$SANDBOX/help.err)"; exit 1; }
+                    [[ -n $text && $text != *"no header comment"* ]] || { print -r -- "$c $flag: no help text"; exit 1; }
+                done
+            done
+        ) || { print -r -- "$machine: $out"; exit 1; }
+    done
+}
+
+# The help text: the block right above the definition, else the file's first block;
+# no rule lines, no shellcheck directives, no leading #
+test_help_text() {
+    local hm=$SANDBOX/help
+    mkdir -p "$hm"
+    print -r -- '# file header — the fallback
+#
+#   b [x]
+b() { _help "$0" "$@" && return 0; print b ran; }
+
+# ─────────────
+# a — does a thing
+#
+# shellcheck disable=SC2016
+#   a [-n]
+# ─────────────
+a() {
+    _help "$0" "$@" && return 0
+    print a ran
+}
+
+# c is not commented
+_c_helper() { :; }
+
+c() {
+    _help "$0" "$@" && return 0
+}' > "$hm/x.sh"
+    source "$ROOT/functions/_ui.sh"
+    source "$hm/x.sh"
+    eq "$(a --help)" $'a — does a thing\n\n  a [-n]' "block above, rules and directive dropped"
+    eq "$(b -h)" $'file header — the fallback\n\n  b [x]' "file's first block"
+    eq "$(c --help)" "$(b --help)" "empty block falls back past a helper's comment"
+    eq "$(a -n --help)" "a ran" "only the first argument asks for help"
+    eq "$(a)" "a ran" "no argument"
+    _help a x
+    eq "$?" 1 "_help without -h"
 }
 
 # _check_preamble: tag gate, profile gate, missing tool, variables cleared
@@ -217,7 +284,7 @@ test_helper_names() {
     local -a before=(${(k)functions})
     load MAC PERSONAL MAC > /dev/null 2>&1
     local -a ours=(${${(k)functions}:|before})
-    local -a shared=(_check_preamble _header _task _done _fail _skip _warn _item _tildify _span)
+    local -a shared=(_check_preamble _header _task _done _fail _skip _warn _item _tildify _span _help)
     local -A words
     local fn bad=()
     for fn in ${ours:#_*}; do words[${fn%%-*}]=1; done
@@ -719,8 +786,8 @@ test_doctor_remote() {
     load_one doctor.sh
     doctor a b 2> /dev/null
     eq "$?" 2 "doctor a b"
-    doctor --help 2> /dev/null
-    eq "$?" 2 "doctor --help"
+    doctor --bogus 2> /dev/null
+    eq "$?" 2 "doctor --bogus"
     ssh() { return 255; }
     local err
     err=$(doctor work 2>&1)

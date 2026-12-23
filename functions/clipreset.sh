@@ -16,6 +16,7 @@ _check_preamble || return 0
 #   clipreset           # this Mac and the iMac
 #   clipreset mini      # this Mac and another Mac, by ssh host
 clipreset() {
+    _help "$0" "$@" && return 0
     local host="${1:-work}" failed=0
     # One POSIX sh snippet, run locally or on the remote side: launchd brings
     # the agent back by itself, so wait until it is there again.

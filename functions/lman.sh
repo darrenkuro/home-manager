@@ -12,6 +12,7 @@ _check_preamble || return 0
 #   lman 3 printf
 #   lman -k strcpy    # search the index
 lman() {
+    _help "$0" "$@" && return 0
     if [ $# -eq 0 ]; then
         echo "usage: lman [section] <page>   (lman -k <word> to search)" >&2
         return 1

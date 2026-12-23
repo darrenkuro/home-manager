@@ -12,6 +12,7 @@ _check_preamble || return 0
 #
 # One function per area below; each adds to doctor's local _issues (dynamic scope).
 doctor() {
+    _help "$0" "$@" && return 0
     if [ $# -gt 1 ] || [ "${1#-}" != "${1-}" ]; then
         echo "usage: doctor [ssh-host]" >&2
         return 2

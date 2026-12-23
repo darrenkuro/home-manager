@@ -5,6 +5,7 @@ _check_preamble || return 0
 # noise [track]: toggle a looping background track from ~/.local/share/audio.
 # No track means ambience-noise. Naming a different track while one plays switches to it.
 noise() {
+    _help "$0" "$@" && return 0
     local AUDIO_DIR="$HOME/.local/share/audio"
     local TRACK="${1:-ambience-noise}"
     local AUDIO_PATH="$AUDIO_DIR/$TRACK.m4a"

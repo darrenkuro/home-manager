@@ -16,6 +16,7 @@ _check_preamble || return 0
 # failed. UI helpers come from functions/_ui.sh.
 # ─────────────────────────────────────────────────────────────────────────────
 backup() {
+    _help "$0" "$@" && return 0
     local args=() arg
     for arg in "$@"; do
         case "$arg" in

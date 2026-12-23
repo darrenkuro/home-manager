@@ -19,6 +19,7 @@ _check_preamble || return 0
 # UI helpers come from functions/_ui.sh.
 # ─────────────────────────────────────────────────────────────────────────────
 upgrade() {
+    _help "$0" "$@" && return 0
     local dry_run=false
     case "${1:-}" in
         "") ;;

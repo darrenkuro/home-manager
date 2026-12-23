@@ -17,7 +17,12 @@ _work_wait_quit() {
     done
 }
 
+# work
+# Switch this Mac to work: clear the clipboard, hide Finder dotfiles and quit
+# Finder, quit the personal apps (Safari, Brave, Mail, Dropbox, Messages…), then
+# open Brave's work profile ("Profile 1").
 work() {
+    _help "$0" "$@" && return 0
     # Clear clipboard
     pbcopy < /dev/null
 

@@ -2,7 +2,13 @@ INSTALL_TAG=(MAC LINUX)
 REQUIRED_TOOLS=(gh git)
 _check_preamble || return 0
 
+# git-init [dir] [--public]
+# Start a GitHub repo: create [dir] (default: .), add an MIT LICENSE and an empty
+# README, make the first commit, create darrenkuro/<dir name> (private unless
+# --public) and push. Refuses inside a repo, over nested repos, or when the
+# GitHub repo exists.
 git-init() {
+    _help "$0" "$@" && return 0
     setopt localoptions nounset pipefail
 
     local dir="${1:-.}"

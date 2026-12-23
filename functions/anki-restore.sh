@@ -21,6 +21,7 @@ _check_preamble || return 0
 # Design: hm `.claude/_archive/architecture-anki-setup.md`.
 # ─────────────────────────────────────────────────────────────────────────────
 anki-restore() {
+    _help "$0" "$@" && return 0
     local go=false file="" arg
     for arg in "$@"; do
         case "$arg" in

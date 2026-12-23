@@ -81,6 +81,7 @@ _archive_scan_candidates() {
 # UI helpers come from functions/_ui.sh.
 # ─────────────────────────────────────────────────────────────────────────────
 archive() {
+    _help "$0" "$@" && return 0
     local dry_run=false deep=false arg
     for arg in "$@"; do
         case "$arg" in

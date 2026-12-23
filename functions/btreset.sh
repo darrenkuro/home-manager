@@ -17,6 +17,7 @@ _check_preamble || return 0
 #   btreset           # this Mac
 #   btreset work      # the iMac, over ssh
 btreset() {
+    _help "$0" "$@" && return 0
     local host="${1:-}"
     # One POSIX sh snippet, run locally or on the remote side; the PATH line
     # covers non-interactive ssh, where ~/.nix-profile/bin may be missing.
