@@ -1,6 +1,6 @@
 # Overnight 2026-12-22/23, hm lane (L4): functions, tests, doctor
 
-Status: active (plan written 2026-12-22; nothing implemented yet)
+Status: active (steps 0–7 done 2026-12-23, see Run log; 8–19 not started)
 
 Decisions come from `~/Documents/tasks/.claude/architecture-overnight-2026-12-22.md` § 3 (this lane),
 § 8 "Consumer" (step 19 only) and § "Subagent rules" (binding for every stage: read it first).
@@ -531,3 +531,26 @@ not depend on this one.
 Per step: commit hash, files, gate result (tests N passed / M failed / K skipped; drvPaths equal to
 baseline yes/no). Then BLOCKED, DEFAULTS TAKEN, PENDING DELETIONS (the stage dir, the scratch
 clone of step 12, the doctor before/after files).
+
+## Run log
+
+Gate per step: `zsh -n`, `tests/functions.zsh`, and the six drvPaths equal to the step-0 baseline (all six
+equal after every step). Step 3 on: `scripts/check.sh`, all green from step 6 (steps 3–5 failed only on the
+two known `archive.sh` SC2329 notes, cleared in step 6).
+
+-
+  0. [x] Preflight, baseline, plan committed — `94a4c33`
+-
+  1. [x] `tests/functions.zsh` — `92df76d` (4 passed)
+-
+  2. [x] `.shellcheckrc`, findings cleared — `da32096`
+-
+  3. [x] `scripts/check.sh` + docs — `6600574` (`tests/*.zsh` also in `zsh_only`: shellcheck cannot parse zsh)
+-
+  4. [x] `_tilde` → `_tildify` — `717974f` (5 passed; new shell: `_tilde` autoloads from zsh's functions)
+-
+  5. [x] `gloc` helper namespaced — `8b38722` (8 passed)
+-
+  6. [x] `archive` helpers hoisted — `583454f` (9 passed, `check.sh` all green)
+-
+  7. [x] `tidy` helpers hoisted — `cb88376` (13 passed; real-home `tidy --dry-run` output identical before and after)
