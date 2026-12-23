@@ -37,6 +37,8 @@ This file: `~/.config/home-manager/configs/claude/CLAUDE.md` (edit, then `re` to
 ### Project Context
 
 - When entering a repo — or editing files in a repo that isn't cwd — load its CLAUDE.md (or `.claude/CLAUDE.md`) first
+- A CLAUDE.md caught out of sync with what is on disk (a row for a folder that moved or was archived, a
+  stale path or status) is fixed in the same session, without asking (2026-12-23)
 
 ### Project-Local Files
 
