@@ -57,6 +57,17 @@ _keep_latest() {
     done
 }
 
+# _status_put <check> <level> <ttl> <msg>: report one check to the Hetzner status
+# store (dev/server-infra scripts/status) as host lowercase $HM_NAME; personal
+# profile only. The message goes on stdin, so the remote shell never parses it.
+# Offline or status-put not installed there: silent, at most 5 s. Always returns 0.
+_status_put() {
+    [ "${HM_PROFILE-}" = PERSONAL ] || return 0
+    printf '%s' "$4" | ssh -o BatchMode=yes -o ConnectTimeout=5 hetzner status-put \
+        "$(printf '%s' "${HM_NAME:-mac}" | tr '[:upper:]' '[:lower:]')" "$1" "$2" "$3" - > /dev/null 2>&1
+    return 0
+}
+
 # _flags <usage> <var>=<--long>[,<-s>]… -- "$@": set each named variable (declared
 # `local <var>=false` by the caller) to true when one of its flags is given; any
 # other argument prints "usage: <usage>" on stderr and returns 2.

@@ -103,6 +103,9 @@ required_tools() {
     print -r -- "${tools[@]}"
 }
 
+# No test reaches a real host: ssh records its call and fails (a test may redefine it)
+ssh() { print -r -- "ssh $*" >> "$SANDBOX/ssh.log"; return 1; }
+
 # ── Tests ────────────────────────────────────────────────────────────────────
 
 # Which public commands each machine gets. Derived from the INSTALL_TAG /
@@ -293,7 +296,7 @@ test_helper_names() {
     local -a before=(${(k)functions})
     load MAC PERSONAL MAC > /dev/null 2>&1
     local -a ours=(${${(k)functions}:|before})
-    local -a shared=(_check_preamble _header _task _done _fail _skip _warn _item _tildify _span _help _keep_latest _flags)
+    local -a shared=(_check_preamble _header _task _done _fail _skip _warn _item _tildify _span _help _keep_latest _flags _status_put)
     local -A words
     local fn bad=()
     for fn in ${ours:#_*}; do words[${fn%%-*}]=1; done
@@ -581,6 +584,21 @@ test_keep_latest() {
         eq "$?" 2 "count '$bad' refused"
     done
     eq "$(print -r -- "$d"/*(:t))" "c 3 d 4" "nothing deleted after"
+}
+
+# _status_put: personal profile only, host from $HM_NAME, message on stdin, always 0
+test_status_put() {
+    source "$ROOT/functions/_ui.sh"
+    ssh() { print -r -- "$*" > "$SANDBOX/ssh.args"; cat > "$SANDBOX/ssh.in"; return 1; }
+    local msg=$'a "b" \'c\' $(touch x); second'
+    HM_PROFILE=PERSONAL HM_NAME=MAC _status_put backup ok 60 "$msg"
+    eq "$?" 0 "offline returns 0"
+    eq "$(<$SANDBOX/ssh.args)" "-o BatchMode=yes -o ConnectTimeout=5 hetzner status-put mac backup ok 60 -" "ssh arguments"
+    eq "$(<$SANDBOX/ssh.in)" "$msg" "message on stdin"
+    : > "$SANDBOX/ssh.args"
+    HM_PROFILE=WORK HM_NAME=MAC-WORK _status_put backup ok 60 x
+    eq "$?" 0 "work returns 0"
+    eq "$(<$SANDBOX/ssh.args)" "" "work sends nothing"
 }
 
 # anki-backup and logbook-backup prune for real inside the sandbox: 2 of each kind stay
