@@ -1,4 +1,4 @@
-INSTALL_TAG=(MAC)
+INSTALL_TAG=(MAC LINUX)
 REQUIRED_TOOLS=(jq)
 _check_preamble || return 0
 
@@ -14,19 +14,29 @@ doctor() {
 
     _header "hm doctor ($HM_PROFILE)"
 
-    _doctor_shortcuts
-    _doctor_alfred
-    _doctor_claude
-    _doctor_gh
+    # Linux runs a subset: ft (personal) and hetzner (server, which checks its own health)
+    if [ "$HM_TAG" = MAC ]; then
+        _doctor_shortcuts
+        _doctor_alfred
+        _doctor_claude
+    fi
+    [ "$HM_PROFILE" = SERVER ] || _doctor_gh
     _doctor_key
-    _doctor_pushurl
-    [ "$HM_PROFILE" = PERSONAL ] && _doctor_hetzner
-    _doctor_disk
-    _doctor_jobs
-    [ "$HM_PROFILE" = PERSONAL ] && _doctor_backups
-    _doctor_wakatime
-    _doctor_touchid
-    _doctor_apps
+    if [ "$HM_TAG" = MAC ]; then
+        _doctor_pushurl
+        [ "$HM_PROFILE" = PERSONAL ] && _doctor_hetzner
+    fi
+    [ "$HM_PROFILE" = SERVER ] && _doctor_server
+    [ "$HM_PROFILE" = SERVER ] || _doctor_disk
+    if [ "$HM_TAG" = MAC ]; then
+        _doctor_jobs
+        [ "$HM_PROFILE" = PERSONAL ] && _doctor_backups
+    fi
+    [ "$HM_PROFILE" = SERVER ] || _doctor_wakatime
+    if [ "$HM_TAG" = MAC ]; then
+        _doctor_touchid
+        _doctor_apps
+    fi
 
     printf '\n'
     if [ "$_issues" -eq 0 ]; then
@@ -105,16 +115,18 @@ _doctor_claude() {
 
 # --- GitHub CLI auth: both accounts, darrenkuro active (docs/git-auth.md). The work
 # account only lends git its token for 42pedago/42learners, so it is never made active.
+# Linux needs darrenkuro alone.
 _doctor_gh() {
-    local _gh
+    local _gh _want=(darrenkuro pedago42tirana) _login="   (pedago42tirana first, darrenkuro last)"
+    [ "$HM_TAG" = LINUX ] && _want=(darrenkuro) _login=""
     _gh=$(gh auth status --json hosts --jq \
         '.hosts["github.com"][]? | "\(.login) \(.active) \(.state)"' 2> /dev/null)
     if [ -z "$_gh" ]; then
         _doctor_bad "gh: no github.com login (or the keychain is locked over SSH)" \
-            "run: gh auth login -h github.com -p https -w   (pedago42tirana first, darrenkuro last)"
+            "run: gh auth login -h github.com -p https -w$_login"
     else
         local _acct _bad=""
-        for _acct in darrenkuro pedago42tirana; do
+        for _acct in "${_want[@]}"; do
             printf '%s\n' "$_gh" | grep -q "^$_acct [a-z]* success$" || _bad="$_bad $_acct"
         done
         if [ -n "$_bad" ]; then
@@ -122,6 +134,8 @@ _doctor_gh() {
                 "run: gh auth login -h github.com -p https -w   (then gh auth switch -u darrenkuro if it changed the active account)"
         elif ! printf '%s\n' "$_gh" | grep -q '^darrenkuro true '; then
             _doctor_bad "gh: active account is not darrenkuro" "run: gh auth switch -u darrenkuro"
+        elif [ "$HM_TAG" = LINUX ]; then
+            _done "gh: darrenkuro active"
         else
             _done "gh: darrenkuro active, pedago42tirana logged in (git fetch only)"
         fi
@@ -146,6 +160,7 @@ _doctor_key() {
         _doctor_bad "ssh key (${_key/#$HOME/~} missing)" \
             "run: ssh-keygen -t ed25519 -f ${_key%.pub} (README) — or fix sshKey for this machine in flake.nix"
     fi
+    [ "$HM_PROFILE" = SERVER ] && return 0 # the server never talks to GitHub
     if ssh -o BatchMode=yes -o ConnectTimeout=5 -T git@github.com 2>&1 | grep -q "successfully authenticated"; then
         _done "GitHub SSH auth"
     else
@@ -177,11 +192,28 @@ _doctor_pushurl() {
 }
 
 # Personal server — the work profile never needs it. One ssh round trip of read-only
-# commands answers the login and the health checks; "?" marks a part it couldn't read.
+# commands answers the login and the health checks.
 _doctor_hetzner() {
-    local _hz _key
-    _key=$(_doctor_key_path)
-    _hz=$(ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new hetzner sh -s 2> /dev/null << 'EOF'
+    local _hz
+    _hz=$(_doctor_server_probe | ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new hetzner sh -s 2> /dev/null)
+    if ! printf '%s\n' "$_hz" | grep -qx ok; then
+        _doctor_bad "hetzner ssh (deploy)" \
+            "append $(_doctor_key_path) to deploy's ~/.ssh/authorized_keys on hetzner (from an already-authorized machine)"
+        return
+    fi
+    _done "hetzner ssh (deploy)"
+    _doctor_server_report hetzner "$_hz"
+}
+
+# --- On the server itself (hetzner): the same probe, run locally
+_doctor_server() {
+    _doctor_server_report "$(printf '%s' "$HM_NAME" | tr '[:upper:]' '[:lower:]')" "$(_doctor_server_probe | sh -s 2> /dev/null)"
+}
+
+# The read-only POSIX script a server runs for its health: one fact per line, "?" marks a
+# part it couldn't read
+_doctor_server_probe() {
+    cat << 'EOF'
 echo ok
 if u=$(timeout 5 systemctl --failed --no-legend --plain 2> /dev/null); then
     printf '%s\n' "$u" | awk 'NF { print "unit", $1 }'
@@ -192,50 +224,55 @@ else echo "ctr ?"; fi
 df -P / 2> /dev/null | awk 'NR == 2 { sub("%", "", $5); print "disk", $5 }'
 [ -e /var/run/reboot-required ] && echo reboot
 EOF
-    )
-    if ! printf '%s\n' "$_hz" | grep -qx ok; then
-        _doctor_bad "hetzner ssh (deploy)" "append $_key to deploy's ~/.ssh/authorized_keys on hetzner (from an already-authorized machine)"
-    else
-        _done "hetzner ssh (deploy)"
-        local _line _hzbad=() _hzok="" _hzunread=() _disk="" _ctrs=""
-        while read -r _line; do
-            case "$_line" in
-                "unit ?") _hzunread+=(systemd) ;;
-                "ctr ?") _hzunread+=(docker) ;;
-                unit\ *) _hzbad+=("failed unit: ${_line#unit }") ;;
-                ctr\ *) _hzbad+=("container: ${_line#ctr }") ;;
-                ctrs\ *) _ctrs=${_line#ctrs } ;;
-                disk\ *) _disk=${_line#disk } ;;
-                reboot) _hzbad+=("reboot pending (/var/run/reboot-required)") ;;
-            esac
-        done <<< "$_hz"
-        [[ " ${_hzunread[*]} " == *" systemd "* ]] || _hzok="$_hzok, no failed units"
-        [ -n "$_ctrs" ] && _hzok="$_hzok, $_ctrs container(s) up"
-        if [ -z "$_disk" ]; then
-            _hzunread+=(disk)
-        elif [ "$_disk" -ge 85 ]; then
-            _hzbad+=("root disk $_disk% used (flag at 85%)")
-        else
-            _hzok="$_hzok, disk $_disk%"
-        fi
-        if [ ${#_hzbad[@]} -eq 0 ]; then
-            [ -n "$_hzok" ] && _done "hetzner health (${_hzok#, })"
-        else
-            _doctor_bad "hetzner health${_hzok:+ (${_hzok#, })}" "${_hzbad[@]}" \
-                "fixes go through dev/server-infra (.claude/todo.md)"
-        fi
-        [ ${#_hzunread[@]} -gt 0 ] && _warn "hetzner health: can't tell ${_hzunread[*]} (no answer over ssh)"
-    fi
 }
 
-# --- System disk: under 10% free slows Spotlight, Time Machine and nix builds
+# _doctor_server_report <label> <probe output>: the health lines for one server
+_doctor_server_report() {
+    local _label=$1 _hz=$2 _line _hzbad=() _hzok="" _hzunread=() _disk="" _ctrs="" _units=""
+    if ! printf '%s\n' "$_hz" | grep -qx ok; then
+        _warn "$_label health: can't tell (the probe gave no answer)"
+        return
+    fi
+    while read -r _line; do
+        case "$_line" in
+            "unit ?") _hzunread+=(systemd) ;;
+            "ctr ?") _hzunread+=(docker) ;;
+            unit\ *) _hzbad+=("failed unit: ${_line#unit }") _units=failed ;;
+            ctr\ *) _hzbad+=("container: ${_line#ctr }") ;;
+            ctrs\ *) _ctrs=${_line#ctrs } ;;
+            disk\ *) _disk=${_line#disk } ;;
+            reboot) _hzbad+=("reboot pending (/var/run/reboot-required)") ;;
+        esac
+    done <<< "$_hz"
+    [[ " ${_hzunread[*]} " == *" systemd "* ]] || [ -n "$_units" ] || _hzok="$_hzok, no failed units"
+    [ -n "$_ctrs" ] && _hzok="$_hzok, $_ctrs container(s) up"
+    if [ -z "$_disk" ]; then
+        _hzunread+=(disk)
+    elif [ "$_disk" -ge 85 ]; then
+        _hzbad+=("root disk $_disk% used (flag at 85%)")
+    else
+        _hzok="$_hzok, disk $_disk%"
+    fi
+    if [ ${#_hzbad[@]} -eq 0 ]; then
+        [ -n "$_hzok" ] && _done "$_label health (${_hzok#, })"
+    else
+        _doctor_bad "$_label health${_hzok:+ (${_hzok#, })}" "${_hzbad[@]}" \
+            "fixes go through dev/server-infra (.claude/todo.md)"
+    fi
+    [ ${#_hzunread[@]} -gt 0 ] && _warn "$_label health: can't tell ${_hzunread[*]} (no answer from the probe)"
+    return 0
+}
+
+# --- System disk: under 10% free slows Spotlight, Time Machine and nix builds.
+# Linux: the filesystem holding $HOME.
 _doctor_disk() {
-    local _free
-    _free=$(df -Pk /System/Volumes/Data 2> /dev/null | awk 'NR == 2 { printf "%d %.0f", 100 - $5, $4 / 1048576 }')
+    local _free _vol=/System/Volumes/Data _name="the Data volume" _fix="run: clean, or see the disk task (~/Documents/tasks/2026-12-disk)"
+    [ "$HM_TAG" = LINUX ] && _vol=$HOME _name="\$HOME" _fix="run: clean"
+    _free=$(df -Pk "$_vol" 2> /dev/null | awk 'NR == 2 { printf "%d %.0f", 100 - $5, $4 / 1048576 }')
     if [ -z "$_free" ]; then
-        _warn "disk: can't tell (df gave nothing for the Data volume)"
+        _warn "disk: can't tell (df gave nothing for $_name)"
     elif [ "${_free%% *}" -lt 10 ]; then
-        _doctor_bad "disk: ${_free#* } GB free (${_free%% *}%)" "run: clean, or see the disk task (~/Documents/tasks/2026-12-disk)"
+        _doctor_bad "disk: ${_free#* } GB free (${_free%% *}%)" "$_fix"
     else
         _done "disk: ${_free#* } GB free (${_free%% *}%)"
     fi

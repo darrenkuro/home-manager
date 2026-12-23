@@ -112,8 +112,8 @@ test_load() {
     local -A want=(
         "MAC PERSONAL MAC" "anki-backup anki-restore archive awake backup btreset ccr claude-usage clean clipreset dbx-cloud dbx-local dbx-status doctor git-init gloc lman logbook-backup noise pull run search sync-cloud sync-local tidy tsync upgrade vcompress work"
         "MAC WORK MAC-WORK" "archive awake backup ccr claude-usage clean doctor git-init gloc lman noise pull run search sync-cloud sync-local tidy upgrade vcompress work"
-        "LINUX PERSONAL FT" "clean git-init gloc pull run vcompress"
-        "LINUX SERVER HETZNER" "clean git-init pull"
+        "LINUX PERSONAL FT" "clean doctor git-init gloc pull run vcompress"
+        "LINUX SERVER HETZNER" "clean doctor git-init pull"
     )
     local machine out
     for machine in "${(@k)want}"; do
@@ -440,6 +440,59 @@ test_doctor_bad() {
 n=5" "_doctor_bad output and count"
     _doctor_bad "x" > /dev/null
     eq "$_issues" 5 "_issues after one call"
+}
+
+# Which parts doctor runs on each machine (the table in docs/manual-setup.md)
+test_doctor_parts() {
+    jq() { :; }
+    load_one doctor.sh
+    local -a parts=(shortcuts alfred claude gh key pushurl hetzner server disk jobs backups wakatime touchid apps)
+    local p
+    for p in $parts; do eval "_doctor_$p() { print -r -- $p >> \"\$SANDBOX/parts\"; }"; done
+    local -A want=(
+        "MAC PERSONAL" "shortcuts alfred claude gh key pushurl hetzner disk jobs backups wakatime touchid apps"
+        "MAC WORK" "shortcuts alfred claude gh key pushurl disk jobs wakatime touchid apps"
+        "LINUX PERSONAL" "gh key disk wakatime"
+        "LINUX SERVER" "key server"
+    )
+    local machine
+    for machine in "${(@k)want}"; do
+        : > "$SANDBOX/parts"
+        HM_TAG=${machine% *} HM_PROFILE=${machine#* } doctor > /dev/null
+        eq "${(j: :)${(f)$(<$SANDBOX/parts)}}" "${want[$machine]}" "$machine"
+    done
+}
+
+# _doctor_server_report <label> <probe output>: what it prints, what it counts
+server_report() {
+    local _issues=0
+    _doctor_server_report hz "$1" > "$SANDBOX/report"
+    plain "$(<$SANDBOX/report)"
+    print "n=$_issues"
+}
+
+test_doctor_server_report() {
+    jq() { :; }
+    load_one doctor.sh
+    local out
+    out=$(server_report $'ok\nctrs 2\ndisk 32')
+    eq "$out" $'  ● hz health (no failed units, 2 container(s) up, disk 32%)\nn=0' "all good"
+    out=$(server_report $'ok\nunit caddy.service\nctrs 1\ndisk 32')
+    has "$out" "✗ hz health (1 container(s) up, disk 32%)"
+    has "$out" "→ failed unit: caddy.service"
+    has "$out" "n=1"
+    out=$(server_report $'ok\nctr web (Up 2 hours (unhealthy))\nctrs 2\ndisk 32')
+    has "$out" "→ container: web (Up 2 hours (unhealthy))"
+    has "$out" "n=1"
+    out=$(server_report $'ok\nctrs 2\ndisk 85')
+    has "$out" "→ root disk 85% used (flag at 85%)"
+    has "$out" "n=1"
+    out=$(server_report $'ok\nunit ?\nctr ?\ndisk 32')
+    has "$out" "● hz health (disk 32%)"
+    has "$out" "▲ hz health: can't tell systemd docker"
+    has "$out" "n=0"
+    out=$(server_report '')
+    eq "$out" $'  ▲ hz health: can\'t tell (the probe gave no answer)\nn=0' "no ok line"
 }
 
 # ── Runner ───────────────────────────────────────────────────────────────────
