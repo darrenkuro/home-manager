@@ -37,6 +37,7 @@ doctor() {
         _doctor_touchid
         _doctor_apps
     fi
+    [ "$HM_PROFILE" = SERVER ] || _doctor_reboot
 
     printf '\n'
     if [ "$_issues" -eq 0 ]; then
@@ -222,13 +223,16 @@ if c=$(timeout 5 docker ps -a --format '{{.Names}}\t{{.State}}\t{{.Status}}' 2> 
     printf '%s\n' "$c" | awk -F'\t' 'NF { n++ } NF && ($2 != "running" || $3 ~ /unhealthy/) { print "ctr", $1, "(" $3 ")" } END { print "ctrs", n + 0 }'
 else echo "ctr ?"; fi
 df -P / 2> /dev/null | awk 'NR == 2 { sub("%", "", $5); print "disk", $5 }'
-[ -e /var/run/reboot-required ] && echo reboot
+if [ -e /var/run/reboot-required ]; then
+    echo reboot
+    sort -u /var/run/reboot-required.pkgs 2> /dev/null | head -3 | sed 's/^/rpkg /'
+fi
 EOF
 }
 
 # _doctor_server_report <label> <probe output>: the health lines for one server
 _doctor_server_report() {
-    local _label=$1 _hz=$2 _line _hzbad=() _hzok="" _hzunread=() _disk="" _ctrs="" _units=""
+    local _label=$1 _hz=$2 _line _hzbad=() _hzok="" _hzunread=() _disk="" _ctrs="" _units="" _reboot="" _rpkgs=""
     if ! printf '%s\n' "$_hz" | grep -qx ok; then
         _warn "$_label health: can't tell (the probe gave no answer)"
         return
@@ -241,7 +245,8 @@ _doctor_server_report() {
             ctr\ *) _hzbad+=("container: ${_line#ctr }") ;;
             ctrs\ *) _ctrs=${_line#ctrs } ;;
             disk\ *) _disk=${_line#disk } ;;
-            reboot) _hzbad+=("reboot pending (/var/run/reboot-required)") ;;
+            reboot) _reboot=pending ;;
+            rpkg\ *) _rpkgs="$_rpkgs, ${_line#rpkg }" ;;
         esac
     done <<< "$_hz"
     [[ " ${_hzunread[*]} " == *" systemd "* ]] || [ -n "$_units" ] || _hzok="$_hzok, no failed units"
@@ -260,6 +265,10 @@ _doctor_server_report() {
             "fixes go through dev/server-infra (.claude/todo.md)"
     fi
     [ ${#_hzunread[@]} -gt 0 ] && _warn "$_label health: can't tell ${_hzunread[*]} (no answer from the probe)"
+    if [ -n "$_reboot" ]; then
+        _warn "$_label: reboot pending${_rpkgs:+ (${_rpkgs#, })}"
+        _item "pick a window, then run: dev/server-infra/scripts/hetzner-reboot.sh"
+    fi
     return 0
 }
 
@@ -375,6 +384,28 @@ _doctor_touchid() {
     else
         _doctor_bad "Touch ID: no fingerprint enrolled" "System Settings → Touch ID & Password → Add Fingerprint (Secure Enclave, never syncs)"
     fi
+}
+
+# --- Pending reboot, a hint (▲, never counted). Linux: the distro's reboot-required flag.
+# Mac: a macOS update waiting for a restart, or 14 days of uptime.
+_doctor_reboot() {
+    if [ "$HM_TAG" = LINUX ]; then
+        [ -e /var/run/reboot-required ] || return 0
+        local _pkgs
+        _pkgs=$(sort -u /var/run/reboot-required.pkgs 2> /dev/null | head -3 | tr '\n' ' ')
+        _pkgs=${_pkgs% }
+        _warn "reboot pending${_pkgs:+ (${_pkgs// /, })}"
+        return 0
+    fi
+    local _titles _boot _days
+    _titles=$(softwareupdate --list --no-scan 2> /dev/null |
+        awk '/Action: restart/ { sub(/.*Title: /, ""); sub(/, Version:.*/, ""); printf "%s%s", sep, $0; sep = ", " }')
+    [ -n "$_titles" ] && _warn "macOS update waiting for a restart: $_titles"
+    _boot=$(sysctl -n kern.boottime 2> /dev/null | sed -n 's/^{ sec = \([0-9]*\).*/\1/p')
+    [ -n "$_boot" ] || return 0
+    _days=$((($(date +%s) - _boot) / 86400))
+    [ "$_days" -ge 14 ] && _warn "up $_days days, restart when convenient"
+    return 0
 }
 
 # Each app only where it is installed (the work iMac has no Dropbox app).

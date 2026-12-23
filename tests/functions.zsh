@@ -446,13 +446,13 @@ n=5" "_doctor_bad output and count"
 test_doctor_parts() {
     jq() { :; }
     load_one doctor.sh
-    local -a parts=(shortcuts alfred claude gh key pushurl hetzner server disk jobs backups wakatime touchid apps)
+    local -a parts=(shortcuts alfred claude gh key pushurl hetzner server disk jobs backups wakatime touchid apps reboot)
     local p
     for p in $parts; do eval "_doctor_$p() { print -r -- $p >> \"\$SANDBOX/parts\"; }"; done
     local -A want=(
-        "MAC PERSONAL" "shortcuts alfred claude gh key pushurl hetzner disk jobs backups wakatime touchid apps"
-        "MAC WORK" "shortcuts alfred claude gh key pushurl disk jobs wakatime touchid apps"
-        "LINUX PERSONAL" "gh key disk wakatime"
+        "MAC PERSONAL" "shortcuts alfred claude gh key pushurl hetzner disk jobs backups wakatime touchid apps reboot"
+        "MAC WORK" "shortcuts alfred claude gh key pushurl disk jobs wakatime touchid apps reboot"
+        "LINUX PERSONAL" "gh key disk wakatime reboot"
         "LINUX SERVER" "key server"
     )
     local machine
@@ -491,8 +491,33 @@ test_doctor_server_report() {
     has "$out" "● hz health (disk 32%)"
     has "$out" "▲ hz health: can't tell systemd docker"
     has "$out" "n=0"
+    out=$(server_report $'ok\nctrs 2\ndisk 32\nreboot\nrpkg linux-base\nrpkg systemd')
+    has "$out" "● hz health (no failed units, 2 container(s) up, disk 32%)"
+    has "$out" "▲ hz: reboot pending (linux-base, systemd)"
+    has "$out" "hetzner-reboot.sh"
+    has "$out" "n=0"
     out=$(server_report '')
     eq "$out" $'  ▲ hz health: can\'t tell (the probe gave no answer)\nn=0' "no ok line"
+}
+
+test_doctor_reboot() {
+    jq() { :; }
+    load_one doctor.sh
+    local now=$(date +%s)
+    softwareupdate() {
+        print 'Software Update found the following new or updated software:'
+        print '* Label: macOS 27.4-27E50'
+        print '\tTitle: macOS 27.4, Version: 27.4, Size: 9G, Recommended: YES, Action: restart,'
+        print '* Label: Safari'
+        print '\tTitle: Safari 27.4, Version: 27.4, Size: 200M, Recommended: YES,'
+    }
+    sysctl() { print "{ sec = $((now - 3600)), usec = 5 } Tue Dec 22 10:14:01 2026"; }
+    eq "$(plain "$(_doctor_reboot)")" "  ▲ macOS update waiting for a restart: macOS 27.4" "update pending"
+    softwareupdate() { print 'No new software available.'; }
+    sysctl() { print "{ sec = $((now - 20 * 86400)), usec = 5 } Tue Dec 2 10:14:01 2026"; }
+    eq "$(plain "$(_doctor_reboot)")" "  ▲ up 20 days, restart when convenient" "20 days up"
+    sysctl() { print "{ sec = $((now - 3600)), usec = 5 } Tue Dec 22 10:14:01 2026"; }
+    eq "$(_doctor_reboot)" "" "neither"
 }
 
 # ── Runner ───────────────────────────────────────────────────────────────────
