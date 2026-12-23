@@ -19,13 +19,8 @@ _check_preamble || return 0
 # ─────────────────────────────────────────────────────────────────────────────
 anki-backup() {
     _help "$0" "$@" && return 0
-    local dry_run=false arg
-    for arg in "$@"; do
-        case "$arg" in
-            --dry-run | -n) dry_run=true ;;
-            *) echo "usage: anki-backup [--dry-run]" >&2; return 2 ;;
-        esac
-    done
+    local dry_run=false
+    _flags "anki-backup [--dry-run]" dry_run=--dry-run,-n -- "$@" || return
     local src="$_ANKI_PROFILE"
     local dst="$_BACKUP_ROOT/anki"
     local newest

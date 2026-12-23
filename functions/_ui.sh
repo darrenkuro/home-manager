@@ -52,6 +52,37 @@ _keep_latest() {
     done
 }
 
+# _flags <usage> <var>=<--long>[,<-s>]… -- "$@": set each named variable (declared
+# `local <var>=false` by the caller) to true when one of its flags is given; any
+# other argument prints "usage: <usage>" on stderr and returns 2.
+#   _flags "tidy [--dry-run] [--ds-store]" dry_run=--dry-run,-n ds_store=--ds-store -- "$@" || return
+_flags() {
+    local _fl_usage=$1 _fl_spec _fl_arg _fl_hit
+    local -a _fl_specs=()
+    shift
+    while [ $# -gt 0 ] && [ "$1" != -- ]; do
+        _fl_specs+=("$1")
+        shift
+    done
+    shift
+    for _fl_arg in "$@"; do
+        _fl_hit=""
+        case "$_fl_arg" in
+            *,*) ;; # a comma would match across two names below
+            *)
+                for _fl_spec in "${_fl_specs[@]}"; do
+                    case ",${_fl_spec#*=}," in *",$_fl_arg,"*) _fl_hit=${_fl_spec%%=*} && break ;; esac
+                done
+                ;;
+        esac
+        if [ -z "$_fl_hit" ]; then
+            echo "usage: $_fl_usage" >&2
+            return 2
+        fi
+        eval "$_fl_hit=true"
+    done
+}
+
 # _help <command> "$@": print <command>'s header comment and return 0 when the first
 # argument is -h or --help, else return 1. Every public command starts with
 #   _help "$0" "$@" && return 0

@@ -19,13 +19,8 @@ _check_preamble || return 0
 # ─────────────────────────────────────────────────────────────────────────────
 logbook-backup() {
     _help "$0" "$@" && return 0
-    local dry_run=false arg
-    for arg in "$@"; do
-        case "$arg" in
-            --dry-run | -n) dry_run=true ;;
-            *) echo "usage: logbook-backup [--dry-run]" >&2; return 2 ;;
-        esac
-    done
+    local dry_run=false
+    _flags "logbook-backup [--dry-run]" dry_run=--dry-run,-n -- "$@" || return
     local src="${LOGBOOK_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/logbook}"
     [ -f "$src/logbook.db" ] || src="${DEV:-$HOME/Documents/dev}/logbook/data"
     if [ ! -f "$src/logbook.db" ]; then

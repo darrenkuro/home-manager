@@ -17,13 +17,9 @@ _check_preamble || return 0
 # ─────────────────────────────────────────────────────────────────────────────
 backup() {
     _help "$0" "$@" && return 0
-    local args=() arg
-    for arg in "$@"; do
-        case "$arg" in
-            --dry-run | -n) args=(--dry-run) ;;
-            *) echo "usage: backup [--dry-run]" >&2; return 2 ;;
-        esac
-    done
+    local dry_run=false args=() arg
+    _flags "backup [--dry-run]" dry_run=--dry-run,-n -- "$@" || return
+    $dry_run && args=(--dry-run)
     local parts=(anki-backup logbook-backup)
     local part rc failed=0 summary=()
     for part in "${parts[@]}"; do

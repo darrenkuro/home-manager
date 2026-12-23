@@ -82,17 +82,8 @@ _archive_scan_candidates() {
 # ─────────────────────────────────────────────────────────────────────────────
 archive() {
     _help "$0" "$@" && return 0
-    local dry_run=false deep=false arg
-    for arg in "$@"; do
-        case "$arg" in
-            --dry-run | -n) dry_run=true ;;
-            --deep) deep=true ;;
-            *)
-                echo "usage: archive [--dry-run] [--deep]" >&2
-                return 2
-                ;;
-        esac
-    done
+    local dry_run=false deep=false
+    _flags "archive [--dry-run] [--deep]" dry_run=--dry-run,-n deep=--deep -- "$@" || return
 
     # Folder names to hide. Kept explicit rather than a '_*' glob so it never
     # catches _-prefixed SOURCE dirs like Jekyll's _posts/_sass or __pycache__.

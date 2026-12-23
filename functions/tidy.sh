@@ -105,14 +105,8 @@ _tidy_clear_contents() {
 # ─────────────────────────────────────────────────────────────────────────────
 tidy() {
     _help "$0" "$@" && return 0
-    local dry_run=false ds_store=false arg
-    for arg in "$@"; do
-        case "$arg" in
-            --dry-run | -n) dry_run=true ;;
-            --ds-store) ds_store=true ;;
-            *) echo "usage: tidy [--dry-run] [--ds-store]" >&2; return 2 ;;
-        esac
-    done
+    local dry_run=false ds_store=false
+    _flags "tidy [--dry-run] [--ds-store]" dry_run=--dry-run,-n ds_store=--ds-store -- "$@" || return
 
     local total_freed=0 # kB, pre-delete du sum — only reported in dry-run; live runs print per-section host deltas
 

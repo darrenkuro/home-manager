@@ -284,7 +284,7 @@ test_helper_names() {
     local -a before=(${(k)functions})
     load MAC PERSONAL MAC > /dev/null 2>&1
     local -a ours=(${${(k)functions}:|before})
-    local -a shared=(_check_preamble _header _task _done _fail _skip _warn _item _tildify _span _help _keep_latest)
+    local -a shared=(_check_preamble _header _task _done _fail _skip _warn _item _tildify _span _help _keep_latest _flags)
     local -A words
     local fn bad=()
     for fn in ${ours:#_*}; do words[${fn%%-*}]=1; done
@@ -491,6 +491,57 @@ test_tidy_leak() {
     after=$(snapshot)
     unchanged "$before" "$after" "functions and parameters after tidy"
     [[ $(<$SANDBOX/tidy.err) == *"created globally"* ]] && { cat "$SANDBOX/tidy.err"; exit 1; }
+    return 0
+}
+
+test_flags() {
+    source "$ROOT/functions/_ui.sh"
+    local a=false b=false err
+    _flags "x [-a] [--bee]" a=--aa,-a b=--bee -- -a || exit 1
+    eq "$a $b" "true false" "-a"
+    a=false
+    _flags "x [-a] [--bee]" a=--aa,-a b=--bee -- --bee --aa || exit 1
+    eq "$a $b" "true true" "--bee --aa"
+    a=false b=false
+    _flags "x" a=--aa,-a -- || exit 1
+    eq "$a" false "no arguments"
+    local arg
+    for arg in --nope -A --aa,-a "" a; do
+        err=$(_flags "x [-a]" a=--aa,-a -- -a "$arg" 2>&1)
+        eq "$?" 2 "'$arg' rejected"
+        eq "$err" "usage: x [-a]" "'$arg' usage line"
+    done
+}
+
+# The six callers of _flags keep their usage line and exit 2, before any side effect
+test_flags_callers() {
+    stub_tools
+    local f
+    for f in tidy archive upgrade backup anki-backup logbook-backup; do load_one $f.sh; done
+    for f in $(required_tools); do unfunction $f 2> /dev/null; done
+    local -A want=(
+        tidy "usage: tidy [--dry-run] [--ds-store]"
+        archive "usage: archive [--dry-run] [--deep]"
+        upgrade "usage: upgrade [--dry-run]"
+        backup "usage: backup [--dry-run]"
+        anki-backup "usage: anki-backup [--dry-run]"
+        logbook-backup "usage: logbook-backup [--dry-run]"
+    )
+    local c err out
+    mkdir -p "$SANDBOX/empty-bin"
+    for c in ${(k)want}; do
+        out=$(PATH=$SANDBOX/empty-bin; $c -n --bogus 2> "$SANDBOX/flags.err")
+        eq "$?" 2 "$c -n --bogus"
+        eq "$out$(<$SANDBOX/flags.err)" "${want[$c]}" "$c usage"
+    done
+    anki-backup() { print -r -- "anki $*"; }
+    logbook-backup() { print -r -- "logbook $*"; }
+    out=$(plain "$(backup -n)")
+    has "$out" "anki --dry-run"
+    has "$out" "logbook --dry-run"
+    out=$(plain "$(backup)")
+    has "$out" "anki"
+    [[ $out == *--dry-run* ]] && { print "backup without -n passed --dry-run"; exit 1; }
     return 0
 }
 
