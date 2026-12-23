@@ -13,7 +13,9 @@ SELF=${0:A}
 ROOT=${SELF:h:h} # the repo this file sits in; $HM from the environment is never used
 unset HM
 
+REAL_HOME=$HOME # only to prove no output names it
 SANDBOX=$(mktemp -d "${TMPDIR:-/tmp}/hm-tests.XXXXXX") || exit 1
+SANDBOX=${SANDBOX:A} # resolved (/var → /private/var): tidy prints resolved paths
 _cleanup() { [[ $SANDBOX == */hm-tests.* ]] && /bin/rm -rf -- "$SANDBOX"; }
 trap _cleanup EXIT
 
@@ -281,6 +283,130 @@ test_archive() {
     has "$(plain "$(archive 2>&1)")" "No new folders to hide"
     archive --bogus 2> /dev/null
     eq "$?" 2 "archive --bogus"
+}
+
+# ── tidy ─────────────────────────────────────────────────────────────────────
+# tidy deletes for real, so its tests run only in a sealed sandbox: a fresh
+# HOME under the hm-tests dir, PATH = one dir of links to these harmless tools,
+# and every command that could reach outside HOME a stub function. Anything
+# else is then "not found", never the real thing (without the xcrun stub, tidy
+# would delete the real simulator caches).
+tidy_tools=(awk sed grep du cut tail head tr wc readlink ls find cat mkdir sort stat date)
+tidy_stubs=(brew xcrun pnpm colima docker nix-collect-garbage diskutil lsof)
+
+# tidy_guard: exit 99 unless the sandbox rule above holds
+tidy_guard() {
+    [[ $HOME == "$SANDBOX"/*/home && $SANDBOX == */hm-tests.* ]] || { print "guard: HOME $HOME"; exit 99; }
+    [[ $PATH == "$SANDBOX/bin" ]] || { print "guard: PATH $PATH"; exit 99; }
+    local -a links=("$SANDBOX"/bin/*(N:t))
+    [[ "${(j: :)${(@o)links}}" == "${(j: :)${(@o)tidy_tools}}" ]] || { print "guard: bin holds ${links[*]}, want ${tidy_tools[*]}"; exit 99; }
+    local t
+    for t in $tidy_stubs; do
+        [[ $(whence -w $t) == "$t: function" ]] || { print "guard: $t is not a stub"; exit 99; }
+    done
+}
+
+# tidy_sandbox <name>: fresh HOME, sealed PATH, stubs, tidy loaded, guard passed.
+# lsof reports whatever paths are in $open (one per line, absolute).
+tidy_sandbox() {
+    local t d
+    if [[ ! -d $SANDBOX/bin ]]; then
+        /bin/mkdir -p "$SANDBOX/bin"
+        for t in $tidy_tools; do
+            for d in /usr/bin /bin; do
+                [[ -x $d/$t ]] && { /bin/ln -s "$d/$t" "$SANDBOX/bin/$t" && break; }
+            done
+        done
+    fi
+    HOME=$SANDBOX/$1/home
+    /bin/mkdir -p "$HOME"
+    PATH=$SANDBOX/bin
+    brew() { :; }
+    xcrun() { return 1; }
+    pnpm() { :; }
+    colima() { return 1; }
+    docker() { :; }
+    nix-collect-garbage() { :; }
+    diskutil() { print '   Container Free Space:      100.0 GB (100000000000 Bytes)'; }
+    lsof() { local o; for o in ${(f)open}; do print -r -- "n$o"; done; }
+    open=
+    load_one tidy.sh
+    tidy_guard
+}
+
+# tidy_home: the fixture tree, with ~/Library/Caches/a/f open
+tidy_home() {
+    mkdir -p "$HOME/.node-gyp" "$HOME/Library/Caches/a" "$HOME/Library/Caches/b" "$HOME/.cache" "$HOME/.npm"
+    print x > "$HOME/.lesshst"
+    print x > "$HOME/Library/Caches/a/f"
+    print x > "$HOME/Library/Caches/b/f"
+    print x > "$HOME/.cache/x"
+    print x > "$HOME/.weird"
+    open=${HOME:A}/Library/Caches/a/f
+    export npm_config_cache=$HOME/.cache/npm
+}
+
+test_tidy_dry_run() {
+    mac_only
+    tidy_sandbox tidy-dry
+    tidy_home
+    local tree_before out rc
+    tree_before=$(find "$HOME" | sort)
+    out=$(tidy --dry-run 2>&1)
+    rc=$?
+    out=$(plain "$out")
+    eq "$rc" 0 "tidy --dry-run exit"
+    has "$out" "would remove ~/.node-gyp"
+    has "$out" "kept 1 in use"
+    has "$out" ".npm exists but"
+    has "$out" ".weird (unlisted"
+    eq "$(find "$HOME" | sort)" "$tree_before" "file tree after a dry run"
+    [[ $out == *"$REAL_HOME"/* ]] && { print "output names the real home"; exit 1; }
+    return 0
+}
+
+test_tidy_usage() {
+    mac_only
+    tidy_sandbox tidy-usage
+    tidy --bogus 2> /dev/null
+    eq "$?" 2 "tidy --bogus"
+}
+
+test_tidy_real_run() {
+    mac_only
+    tidy_sandbox tidy-real
+    tidy_home
+    /bin/rm -f "$HOME/.lesshst"
+    /bin/ln -s /nix/store/hm-tests-not-a-path "$HOME/.lesshst"
+    local out
+    out=$(plain "$(tidy 2>&1)")
+    [[ -e $HOME/.node-gyp ]] && { print "~/.node-gyp still there"; exit 1; }
+    [[ -L $HOME/.lesshst ]] || { print "the /nix/store symlink was removed"; exit 1; }
+    has "$out" "skip ~/.lesshst (home-manager symlink)"
+    [[ -e $HOME/Library/Caches/a/f ]] || { print "the open cache entry was removed"; exit 1; }
+    [[ -e $HOME/Library/Caches/b ]] && { print "~/Library/Caches/b still there"; exit 1; }
+    [[ -d $HOME/Library/Caches ]] || { print "~/Library/Caches itself was removed"; exit 1; }
+
+    open= # lsof lists nothing: in-use entries are unknown, so nothing is cleared
+    mkdir -p "$HOME/Library/Caches/c"
+    out=$(plain "$(tidy 2>&1)")
+    [[ -e $HOME/Library/Caches/c ]] || { print "cleared although lsof listed nothing"; exit 1; }
+    has "$out" "✗ ~/Library/Caches not cleared (lsof listed no open files"
+}
+
+test_tidy_leak() {
+    mac_only
+    tidy_sandbox tidy-leak
+    tidy_home
+    local before after
+    before=$(snapshot)
+    setopt warn_create_global
+    tidy --dry-run > /dev/null 2> "$SANDBOX/tidy.err"
+    unsetopt warn_create_global
+    after=$(snapshot)
+    unchanged "$before" "$after" "functions and parameters after tidy"
+    [[ $(<$SANDBOX/tidy.err) == *"created globally"* ]] && { cat "$SANDBOX/tidy.err"; exit 1; }
+    return 0
 }
 
 # ── Runner ───────────────────────────────────────────────────────────────────

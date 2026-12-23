@@ -2,6 +2,81 @@ INSTALL_TAG=(MAC)
 REQUIRED_TOOLS=(brew)
 _check_preamble || return 0
 
+# Helpers for `tidy`, top level so a run leaves nothing behind. Through zsh's
+# dynamic scope they read and update these locals of `tidy`: dry_run,
+# section_free, removed, open_paths, total_freed.
+
+# container free space (bytes) for the end-of-run reclaim report
+_tidy_free_bytes() { diskutil info / 2> /dev/null | awk -F'[()]' '/Container Free Space/{gsub(/[^0-9]/,"",$2); print $2}'; }
+
+_tidy_human() { # bytes → "1.2 GB" / "285 MB"
+    if (($1 >= 1000000000)); then awk -v b="$1" 'BEGIN{printf "%.1f GB", b/1e9}'
+    else awk -v b="$1" 'BEGIN{printf "%d MB", b/1e6}'; fi
+}
+_tidy_section_end() {
+    [[ -n "$section_free" ]] || return 0
+    local delta=$(($(_tidy_free_bytes) - section_free))
+    if ((delta > 0)); then
+        printf '  %b↳ %s reclaimed%b\n' "$_C_DIM" "$(_tidy_human "$delta")" "$_C_RESET"
+    else
+        printf '  %b↳ nothing reclaimed%b\n' "$_C_DIM" "$_C_RESET"
+    fi
+    section_free=""
+}
+_tidy_section() { # _header that measures: closes the previous section, snapshots this one
+    _tidy_section_end
+    _header "$1"
+    $dry_run || section_free=$(_tidy_free_bytes)
+}
+
+# Remove one regenerable $HOME entry (file or dir). Refuses nix-store symlinks.
+_tidy_safe_rm() {
+    local p="$1"
+    [[ -e "$p" || -L "$p" ]] || return 0
+    if [[ -L "$p" ]] && readlink "$p" | grep -q '/nix/store'; then
+        _item "skip $(_tildify "$p") (home-manager symlink)"
+        return 0
+    fi
+    if $dry_run; then
+        _item "would remove $(_tildify "$p")"
+    else
+        /bin/rm -rf "$p" 2> /dev/null && _item "removed $(_tildify "$p")"
+    fi
+    removed=$((removed + 1))
+}
+
+# true if $1, or anything beneath it, is open (the trailing "/" on both
+# sides makes one fixed-string match cover "is the file" and "is inside")
+_tidy_in_use() { grep -qF -- "$1/" <<< "$open_paths"; }
+
+# Clear the CONTENTS of a cache dir (keep the dir), with size accounting.
+# A top-level entry with anything open beneath it is kept whole.
+_tidy_clear_contents() {
+    local dir="${1:A}" # resolved: lsof reports real paths
+    [[ -d "$dir" ]] || return 0
+    _task "$(_tildify "$dir")"
+    if [[ -z "$open_paths" ]]; then
+        _fail "$(_tildify "$dir") not cleared (lsof listed no open files, so in-use entries are unknown)"
+        return 0
+    fi
+    local entry kb=0 kept=0 note=""
+    local -a doomed
+    # (ND): include dotfiles, and expand to nothing on an empty dir instead of
+    # aborting with zsh's "no matches found" (a glob error, not an rm error)
+    for entry in "${dir:?}"/*(ND); do
+        if _tidy_in_use "$entry"; then kept=$((kept + 1)); else doomed+=("$entry"); fi
+    done
+    ((${#doomed})) && kb=$(du -skc "${doomed[@]}" 2> /dev/null | tail -1 | cut -f1)
+    total_freed=$((total_freed + kb))
+    ((kept)) && note=", kept $kept in use"
+    if $dry_run; then
+        _item "would free ~$((kb / 1024))MB$note"
+    else
+        ((${#doomed})) && /bin/rm -rf "${doomed[@]}" 2> /dev/null
+        _done "$(_tildify "$dir") (${_C_DIM}~$((kb / 1024))MB$note${_C_RESET})"
+    fi
+}
+
 # ─────────────────────────────────────────────────────────────────────────────
 # tidy — local disk reclaim + $HOME audit. No network: reclaims disk from
 # regenerable caches, scrubs dead dotfile scatter from $HOME, prunes package
@@ -19,13 +94,13 @@ _check_preamble || return 0
 # Safety invariants:
 #   • Deletes with /bin/rm, never `rm` (which is aliased to `trash`) — so cache
 #     clears actually free space instead of silently refilling the Trash.
-#   • $HOME scrubbing is whitelist-only (see _safe_rm): it refuses any symlink
+#   • $HOME scrubbing is whitelist-only (see _tidy_safe_rm): it refuses any symlink
 #     into /nix/store (home-manager-managed dotfiles) and only removes an explicit
 #     allow-list of regenerable junk. Credential/state dirs (.ssh .gnupg .aws
 #     .config .local …) are never candidates.
 #   • Cache clears remove directory *contents*, keeping the dir itself — apps
 #     expect it to exist and regenerate only what they need.
-#   • Cache entries a running process holds open are kept (see open_paths):
+#   • Cache entries a running process holds open are kept (see _tidy_in_use):
 #     a cache is only safe to delete while its owner is not using it.
 # ─────────────────────────────────────────────────────────────────────────────
 tidy() {
@@ -96,10 +171,8 @@ tidy() {
         .psql_history      PSQL_HISTORY
     )
 
-    # container free space (bytes) for the end-of-run reclaim report
-    _free_bytes() { diskutil info / 2> /dev/null | awk -F'[()]' '/Container Free Space/{gsub(/[^0-9]/,"",$2); print $2}'; }
     local free_before
-    free_before=$(_free_bytes)
+    free_before=$(_tidy_free_bytes)
 
     # Per-section reclaim. Host free space is the one ground-truth measure:
     # du-before-delete overstates partial removals, brew/pnpm/simctl report
@@ -108,41 +181,6 @@ tidy() {
     # delta (noise from concurrent writes is possible, but it always sums to
     # the final ♻ line). Dry runs delete nothing, so they print no deltas.
     local section_free=""
-    _human() { # bytes → "1.2 GB" / "285 MB"
-        if (($1 >= 1000000000)); then awk -v b="$1" 'BEGIN{printf "%.1f GB", b/1e9}'
-        else awk -v b="$1" 'BEGIN{printf "%d MB", b/1e6}'; fi
-    }
-    _section_end() {
-        [[ -n "$section_free" ]] || return 0
-        local delta=$(($(_free_bytes) - section_free))
-        if ((delta > 0)); then
-            printf '  %b↳ %s reclaimed%b\n' "$_C_DIM" "$(_human "$delta")" "$_C_RESET"
-        else
-            printf '  %b↳ nothing reclaimed%b\n' "$_C_DIM" "$_C_RESET"
-        fi
-        section_free=""
-    }
-    _section() { # _header that measures: closes the previous section, snapshots this one
-        _section_end
-        _header "$1"
-        $dry_run || section_free=$(_free_bytes)
-    }
-
-    # Remove one regenerable $HOME entry (file or dir). Refuses nix-store symlinks.
-    _safe_rm() {
-        local p="$1"
-        [[ -e "$p" || -L "$p" ]] || return 0
-        if [[ -L "$p" ]] && readlink "$p" | grep -q '/nix/store'; then
-            _item "skip $(_tildify "$p") (home-manager symlink)"
-            return 0
-        fi
-        if $dry_run; then
-            _item "would remove $(_tildify "$p")"
-        else
-            /bin/rm -rf "$p" 2> /dev/null && _item "removed $(_tildify "$p")"
-        fi
-        removed=$((removed + 1))
-    }
 
     # Every path one of my processes holds open (files, cwds, mmaps), one per
     # line with a trailing "/", snapshotted once. rm on an open
@@ -153,42 +191,11 @@ tidy() {
     # -nPl: no DNS/port/user lookups (0.2s instead of 5s).
     local open_paths
     open_paths=$(lsof -nPl -u "$UID" -Fn 2> /dev/null | sed -n 's|^n\(/.*\)|\1/|p')
-    # true if $1, or anything beneath it, is open (the trailing "/" on both
-    # sides makes one fixed-string match cover "is the file" and "is inside")
-    _in_use() { grep -qF -- "$1/" <<< "$open_paths"; }
-
-    # Clear the CONTENTS of a cache dir (keep the dir), with size accounting.
-    # A top-level entry with anything open beneath it is kept whole.
-    _clear_contents() {
-        local dir="${1:A}" # resolved: lsof reports real paths
-        [[ -d "$dir" ]] || return 0
-        _task "$(_tildify "$dir")"
-        if [[ -z "$open_paths" ]]; then
-            _fail "$(_tildify "$dir") not cleared (lsof listed no open files, so in-use entries are unknown)"
-            return 0
-        fi
-        local entry kb=0 kept=0 note=""
-        local -a doomed
-        # (ND): include dotfiles, and expand to nothing on an empty dir instead of
-        # aborting with zsh's "no matches found" (a glob error, not an rm error)
-        for entry in "${dir:?}"/*(ND); do
-            if _in_use "$entry"; then kept=$((kept + 1)); else doomed+=("$entry"); fi
-        done
-        ((${#doomed})) && kb=$(du -skc "${doomed[@]}" 2> /dev/null | tail -1 | cut -f1)
-        total_freed=$((total_freed + kb))
-        ((kept)) && note=", kept $kept in use"
-        if $dry_run; then
-            _item "would free ~$((kb / 1024))MB$note"
-        else
-            ((${#doomed})) && /bin/rm -rf "${doomed[@]}" 2> /dev/null
-            _done "$(_tildify "$dir") (${_C_DIM}~$((kb / 1024))MB$note${_C_RESET})"
-        fi
-    }
 
     # ─────────────────────────────────────────────────────────────────────────
     # 1. Scrub $HOME — dead dotfile scatter (absorbed from the old `clean`)
     # ─────────────────────────────────────────────────────────────────────────
-    _section "Scrubbing \$HOME"
+    _tidy_section "Scrubbing \$HOME"
 
     # Regenerable caches/artifacts that keep reappearing in $HOME despite XDG.
     # NOTE: relocated paths (.npm .docker .nuget .matplotlib …) are deliberately
@@ -201,15 +208,15 @@ tidy() {
         "$HOME/.DS_Store" "$HOME/.claude.json.backup"
     )
     local removed=0 p name
-    for p in "${home_junk[@]}"; do _safe_rm "$p"; done
+    for p in "${home_junk[@]}"; do _tidy_safe_rm "$p"; done
     # host/version-suffixed zsh compdumps ((N) = expand to nothing if absent)
-    for p in "$HOME"/.zcompdump*(N); do _safe_rm "$p"; done
+    for p in "$HOME"/.zcompdump*(N); do _tidy_safe_rm "$p"; done
 
     # Empty dead dirs from tools you don't use — removed ONLY while still empty,
     # so if you ever start using one, its data is automatically spared.
     for name in .ansible .bun .yarn .pdf-filler-profiles .pdf-toolkit-files; do
         p="$HOME/$name"
-        [[ -d "$p" && -z "$(ls -A "$p" 2> /dev/null)" ]] && _safe_rm "$p"
+        [[ -d "$p" && -z "$(ls -A "$p" 2> /dev/null)" ]] && _tidy_safe_rm "$p"
     done
     [[ $removed -eq 0 ]] && printf '  %bnothing to scrub%b\n' "$_C_DIM" "$_C_RESET"
 
@@ -235,7 +242,7 @@ tidy() {
     # ─────────────────────────────────────────────────────────────────────────
     # 2. Clear caches (contents only; every entry regenerates on demand)
     # ─────────────────────────────────────────────────────────────────────────
-    _section "Clearing caches"
+    _tidy_section "Clearing caches"
 
     local dir
     local cache_dirs=(
@@ -246,7 +253,7 @@ tidy() {
         "$HOME/Library/Application Support/Claude/Cache"      # Claude desktop (Electron) HTTP cache
         "$HOME/Library/Application Support/Claude/Code Cache" # Claude desktop V8 compiled-JS cache
     )
-    for dir in "${cache_dirs[@]}"; do _clear_contents "$dir"; done
+    for dir in "${cache_dirs[@]}"; do _tidy_clear_contents "$dir"; done
 
     # ─────────────────────────────────────────────────────────────────────────
     # 3. Xcode / iOS simulator caches — the big reclaimers
@@ -255,7 +262,7 @@ tidy() {
     #    a given iOS version — NOT every plug-in, and only for versions you
     #    actually connect again. DerivedData rebuilds. Archives are left alone.
     # ─────────────────────────────────────────────────────────────────────────
-    _section "Clearing Xcode caches"
+    _tidy_section "Clearing Xcode caches"
 
     local xcode_dirs=(
         "$HOME/Library/Developer/Xcode/DerivedData"
@@ -263,7 +270,7 @@ tidy() {
         "$HOME/Library/Developer/Xcode/watchOS DeviceSupport"
         "$HOME/Library/Developer/Xcode/tvOS DeviceSupport"
     )
-    for dir in "${xcode_dirs[@]}"; do _clear_contents "$dir"; done
+    for dir in "${xcode_dirs[@]}"; do _tidy_clear_contents "$dir"; done
 
     # Delete only simulators whose runtime is no longer installed (orphans);
     # your active/usable simulators are kept. simctl ships with Xcode itself:
@@ -303,7 +310,7 @@ tidy() {
     # 4. Prune package stores (safe: only unreferenced/outdated content removed;
     #    updating/upgrading packages lives in `upgrade`, not here)
     # ─────────────────────────────────────────────────────────────────────────
-    _section "Pruning package stores"
+    _tidy_section "Pruning package stores"
 
     if command -v pnpm > /dev/null 2>&1; then
         _task "pnpm store prune"
@@ -384,7 +391,7 @@ tidy() {
     #    silently here — it's pruned weekly by nix.gc in darwin.nix, or by hand
     #    with `sudo nix-collect-garbage --delete-older-than 14d`.
     # ─────────────────────────────────────────────────────────────────────────
-    _section "Nix garbage collection"
+    _tidy_section "Nix garbage collection"
 
     if ! command -v nix-collect-garbage > /dev/null 2>&1; then
         _skip "nix not installed"
@@ -408,7 +415,7 @@ tidy() {
     #    (b) Unlisted   — a top-level entry absent from home_approved above.
     #    Nothing is deleted here; this is the "is my $HOME still correct?" report.
     # ─────────────────────────────────────────────────────────────────────────
-    _section_end
+    _tidy_section_end
     _header "Auditing \$HOME"
 
     # (a) XDG drift — legacy path present despite its relocation var being set.
@@ -442,7 +449,7 @@ tidy() {
     # ─────────────────────────────────────────────────────────────────────────
     if ! $dry_run; then
         local free_after delta
-        free_after=$(_free_bytes)
+        free_after=$(_tidy_free_bytes)
         delta=$((free_after - free_before))
         printf '  %b♻%b Reclaimed %s GB — now %s GB free\n' "$_C_GREEN" "$_C_RESET" \
             "$(awk -v d="$delta" 'BEGIN{printf "%.1f", d/1e9}')" \
