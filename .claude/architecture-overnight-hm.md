@@ -987,3 +987,6 @@ Verdict: **PASS**, two small findings.
    expected argument string in `test_status_put` follows.
 2. Commits `758915a` (52 characters) and `bcb8171` (56), nit: subjects over the house limit of 50. Pushed, and
    history is not rewritten: no fix, keep to 50 next time.
+
+Fix log (round 1, 2026-12-23): finding 1 applied in this commit (`_ui.sh`, `test_status_put`, two stubs now slice from `status-put`; poly-research
+`f5bb98e`); finding 2 needs nothing.

@@ -60,10 +60,12 @@ _keep_latest() {
 # _status_put <check> <level> <ttl> <msg>: report one check to the Hetzner status
 # store (dev/server-infra scripts/status) as host lowercase $HM_NAME; personal
 # profile only. The message goes on stdin, so the remote shell never parses it.
-# Offline or status-put not installed there: silent, at most 5 s. Always returns 0.
+# Offline or status-put not installed there: silent, at most 5 s (10 s more if the
+# link drops mid-call). Always returns 0.
 _status_put() {
     [ "${HM_PROFILE-}" = PERSONAL ] || return 0
-    printf '%s' "$4" | ssh -o BatchMode=yes -o ConnectTimeout=5 hetzner status-put \
+    printf '%s' "$4" | ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 \
+        -o ServerAliveCountMax=2 hetzner status-put \
         "$(printf '%s' "${HM_NAME:-mac}" | tr '[:upper:]' '[:lower:]')" "$1" "$2" "$3" - > /dev/null 2>&1
     return 0
 }

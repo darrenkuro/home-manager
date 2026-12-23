@@ -551,7 +551,7 @@ test_flags_callers() {
     done
     anki-backup() { print -r -- "anki $*"; }
     logbook-backup() { print -r -- "logbook $*"; }
-    ssh() { print -r -- "${@[6,-1]} <$(cat)>" >> "$SANDBOX/flags.ssh"; return 1; }
+    ssh() { print -r -- "${@[${@[(i)status-put]},-1]} <$(cat)>" >> "$SANDBOX/flags.ssh"; return 1; }
     : > "$SANDBOX/flags.ssh"
     out=$(plain "$(backup -n)")
     has "$out" "anki --dry-run"
@@ -600,7 +600,7 @@ test_status_put() {
     local msg=$'a "b" \'c\' $(touch x); second'
     HM_PROFILE=PERSONAL HM_NAME=MAC _status_put backup ok 60 "$msg"
     eq "$?" 0 "offline returns 0"
-    eq "$(<$SANDBOX/ssh.args)" "-o BatchMode=yes -o ConnectTimeout=5 hetzner status-put mac backup ok 60 -" "ssh arguments"
+    eq "$(<$SANDBOX/ssh.args)" "-o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 hetzner status-put mac backup ok 60 -" "ssh arguments"
     eq "$(<$SANDBOX/ssh.in)" "$msg" "message on stdin"
     : > "$SANDBOX/ssh.args"
     HM_PROFILE=WORK HM_NAME=MAC-WORK _status_put backup ok 60 x
@@ -617,7 +617,7 @@ test_backup_prune() {
     ((${+functions[anki-backup]} && ${+functions[logbook-backup]})) || exit 77 # rsync, sqlite3 or tar missing
     [[ $_BACKUP_ROOT == "$SANDBOX"/* && $_ANKI_PROFILE == "$SANDBOX"/* ]] || { print "guard: $_BACKUP_ROOT"; exit 99; }
     local dst=$_BACKUP_ROOT/anki out calls=$SANDBOX/ssh.calls
-    ssh() { print -r -- "${@[6,-1]} <$(cat)>" >> "$calls"; return 1; }
+    ssh() { print -r -- "${@[${@[(i)status-put]},-1]} <$(cat)>" >> "$calls"; return 1; }
     anki-backup 2> /dev/null && { print "no backups yet, yet anki-backup succeeded"; exit 1; }
     anki-backup --bogus 2> /dev/null
     eq "$(<$calls)" "status-put mac anki-backup fail 3024000 - <exit 1>" "anki failure reported, usage error not"
