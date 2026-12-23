@@ -25,7 +25,7 @@ else
     _DK_DIR="/tmp/dktravel-$(id -u)"
     _DK_BIN=$_DK_DIR/bin
 fi
-# shellcheck disable=SC2174  # only the last dir needs 700: its parent is /tmp or ~
+# shellcheck disable=SC2174  # only the last dir needs 700: its parents (/tmp, ~/.local/share) keep the default mode
 mkdir -p -m 700 "$_DK_DIR" && mkdir -p "$_DK_BIN"
 # The session cache is a predictable /tmp path: refuse one another user made,
 # or they choose what runs first on PATH

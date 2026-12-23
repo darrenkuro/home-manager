@@ -538,22 +538,14 @@ Gate per step: `zsh -n`, `tests/functions.zsh`, and the six drvPaths equal to th
 equal after every step). Step 3 on: `scripts/check.sh`, all green from step 6 (steps 3–5 failed only on the
 two known `archive.sh` SC2329 notes, cleared in step 6).
 
--
-  0. [x] Preflight, baseline, plan committed — `94a4c33`
--
-  1. [x] `tests/functions.zsh` — `92df76d` (4 passed)
--
-  2. [x] `.shellcheckrc`, findings cleared — `da32096`
--
-  3. [x] `scripts/check.sh` + docs — `6600574` (`tests/*.zsh` also in `zsh_only`: shellcheck cannot parse zsh)
--
-  4. [x] `_tilde` → `_tildify` — `717974f` (5 passed; new shell: `_tilde` autoloads from zsh's functions)
--
-  5. [x] `gloc` helper namespaced — `8b38722` (8 passed)
--
-  6. [x] `archive` helpers hoisted — `583454f` (9 passed, `check.sh` all green)
--
-  7. [x] `tidy` helpers hoisted — `cb88376` (13 passed; real-home `tidy --dry-run` output identical before and after)
+- [x] step 0: Preflight, baseline, plan committed — `94a4c33`
+- [x] step 1: `tests/functions.zsh` — `92df76d` (4 passed)
+- [x] step 2: `.shellcheckrc`, findings cleared — `da32096`
+- [x] step 3: `scripts/check.sh` + docs — `6600574` (`tests/*.zsh` also in `zsh_only`: shellcheck cannot parse zsh)
+- [x] step 4: `_tilde` → `_tildify` — `717974f` (5 passed; new shell: `_tilde` autoloads from zsh's functions)
+- [x] step 5: `gloc` helper namespaced — `8b38722` (8 passed)
+- [x] step 6: `archive` helpers hoisted — `583454f` (9 passed, `check.sh` all green)
+- [x] step 7: `tidy` helpers hoisted — `cb88376` (13 passed; real-home `tidy --dry-run` output identical before and after)
 
 ## Review: steps 0–7 (round 1)
 
