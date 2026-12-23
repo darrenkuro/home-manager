@@ -643,7 +643,13 @@ test_backup_prune() {
         print old > "$ldst/logbook-files-2020-01-$day.tgz"
         touch -t 2020010${day#0}0000 "$ldst/logbook-2020-01-$day.db" "$ldst/logbook-files-2020-01-$day.tgz"
     done
+    LOGBOOK_DATA=$SANDBOX/no-logbook DEV=$SANDBOX/no-dev logbook-backup > /dev/null 2>&1 && { print "no db, yet logbook-backup succeeded"; exit 1; }
+    eq "$(<$calls)" "status-put mac logbook-backup fail 3024000 - <exit 1>" "logbook failure reported"
+    : > "$calls"
+    out=$(LOGBOOK_DATA=$src logbook-backup -n) || { print -r -- "$out"; exit 1; }
+    eq "$(<$calls)" "" "logbook dry run reports nothing"
     out=$(LOGBOOK_DATA=$src logbook-backup) || { print -r -- "$out"; exit 1; }
+    has "$(<$calls)" "status-put mac logbook-backup ok 3024000 - <logbook-$(date +%F).db "
     has "$out" "pruned : logbook-2020-01-02.db"
     has "$out" "pruned : logbook-files-2020-01-01.tgz"
     local today=$(date +%F)

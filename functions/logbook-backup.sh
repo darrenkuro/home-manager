@@ -16,11 +16,28 @@ _check_preamble || return 0
 # while Logbook is open. Data dir: $LOGBOOK_DATA, else $XDG_DATA_HOME/logbook
 # (setup-cleanup Area G), else the old in-checkout $DEV/logbook/data.
 # Ad-hoc pre-migration snapshots stay at the _backup/claude root (another kind).
+# A real run reports ok or fail to the Hetzner status store (_status_put, stale
+# after 35 days, the age doctor flags).
 # ─────────────────────────────────────────────────────────────────────────────
 logbook-backup() {
     _help "$0" "$@" && return 0
-    local dry_run=false
+    local dry_run=false rc newest
     _flags "logbook-backup [--dry-run]" dry_run=--dry-run,-n -- "$@" || return
+    _logbook_backup "$dry_run"
+    rc=$?
+    $dry_run && return "$rc"
+    if [ "$rc" -eq 0 ]; then
+        newest=$(command ls -t -- "$_BACKUP_ROOT/logbook"/logbook-[0-9]*.db | head -1)
+        _status_put logbook-backup ok 3024000 "${newest##*/} $(du -h "$newest" | cut -f1)"
+    else
+        _status_put logbook-backup fail 3024000 "exit $rc"
+    fi
+    return "$rc"
+}
+
+# _logbook_backup <dry_run>: the copy itself, true or false
+_logbook_backup() {
+    local dry_run=$1
     local src="${LOGBOOK_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/logbook}"
     [ -f "$src/logbook.db" ] || src="${DEV:-$HOME/Documents/dev}/logbook/data"
     if [ ! -f "$src/logbook.db" ]; then
