@@ -950,3 +950,40 @@ All four findings applied in the order asked, one commit each, each pushed to `o
 - R13, seen while testing: with `-d` a directory among the arguments is no longer listed into, and a bare file of
   the inner name in the cwd stays, but `rm -f` refuses the directory ("is a directory") and the loop still prints
   "pruned : <dir>". Harmless (no glob matches a directory); left as is.
+
+## Review (round 1): step 19 and the server-infra § A6 callers
+
+2026-12-23, commits `075ded2`, `318d6db`, `89dacdb`, `758915a`, `bcb8171`, `0bf8893`, `f2bb8e4`. Nothing sshed for
+real. Run for the review: `scripts/check.sh` all green (shellcheck, 34 passed / 0 failed / 0 skipped, six nix evals;
+`git diff a634995` touches only `functions/`, `tests/`, `docs/` and `.claude/`, so no drvPath can move). Mutations on
+a scratch copy, each caught by its test: the `PERSONAL` guard in `_status_put` dropped, the dry-run guard in
+`logbook-backup` and in `backup` dropped, every flag line read as fail, the `~/.local/bin` fallback pointed
+elsewhere, and the pre-fix `anki-backup.sh` / `anki-restore.sh` (from `318d6db`) put back. Author and committer
+darrenkuro only, no AI trace, `main` = `origin/main`.
+
+Verdict: **PASS**, two small findings.
+
+- Plan: the probe tries `command -v status-get`, then `$HOME/.local/bin/status-get`, and passes its `--flags`
+  lines on verbatim as `flag <line>` (the `timeout 10` is an extra, and a sound one); the report gives one ✗ counted
+  once when any line is not `warn`, ▲ uncounted when all are; one round trip; the local server mode uses the same
+  probe. All four test cases from § 19 are there.
+- Exit codes: each wrapper returns the body's `rc`; `_status_put` always returns 0; `backup` still returns
+  `$failed`. A usage error returns from `_flags` before any report; `--help` returns before that.
+- Quiet: a missing remote `status-put` ends in "command not found" on ssh's stderr (`/dev/null`); a missing local
+  `ssh` is silent too (checked in `zsh -f`: rc 127, no output); no `status-get` → no flag line.
+- ssh: `BatchMode=yes` and `ConnectTimeout=5` on every call; see finding 1 for a stall after the connect.
+- The cwd fix (`89dacdb`) is right: both call sites collect the glob into an array and run `ls -t --` only when it
+  has a file. `test_anki_no_backup` runs from a cwd holding `stray.colpkg`; the old code picks it (anki-backup then
+  copies it into the mirror, anki-restore offers to restore it). The other `ls` calls in these files run only where
+  a match is certain. Lesson recorded.
+- Tests: a global `ssh` stub records and returns 1; each test that needs the call redefines it. Sandbox `HOME`, so
+  the probe test's `~/.local/bin` is the sandbox's.
+- Not applying the `ControlMaster` row was right (agent forwarding; nix change needing `re`): Darren's call.
+
+1. `functions/_ui.sh:66`, low (also poly-research `scripts/sync.sh:19`, same finding in the server-infra plan).
+   `ConnectTimeout` bounds the connect only: a link that drops after it (Wi-Fi switch, lid closed) stalls
+   `backup` / `anki-backup` / `logbook-backup` after their work is done, until TCP gives up. Fix: add
+   `-o ServerAliveInterval=5 -o ServerAliveCountMax=2` after `ConnectTimeout=5` (at most about 10 s more); the
+   expected argument string in `test_status_put` follows.
+2. Commits `758915a` (52 characters) and `bcb8171` (56), nit: subjects over the house limit of 50. Pushed, and
+   history is not rewritten: no fix, keep to 50 next time.
