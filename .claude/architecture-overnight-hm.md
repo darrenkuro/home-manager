@@ -767,3 +767,158 @@ Per step:
 BLOCKED: none. PENDING DELETIONS (reviewer's, all in the session scratchpad): `d8.old`, `d8.new`, `doctor.out`,
 `doctor.err`, and the directory `rv/` (a staged copy of `functions`, `scripts`, `tests`, plus `extra.zsh`,
 `extra2.zsh`, `doctor.fixed.sh`, `review.md`).
+
+## Review: steps 16–18 (round 1)
+
+Reviewed `447e9ed`, `637c904`, `773b5f2` on 2026-12-23. Verdict: nothing blocking, nothing to revert; all three
+steps PASS with low findings (R11, R12, R14) and one nit (R13). No high or medium finding. Every fix and test below
+was tried on a staged copy (31 passed with all of them applied; shellcheck and `dprint check` clean on `_ui.sh` and
+`ccr.sh`). The snippets below lost their indentation to dprint: the tried files, indented as they go in, are
+`functions/_ui.sh`, `functions/ccr.sh` and `tests/functions.zsh` under
+`/private/tmp/claude-501/s/843852039959/scratchpad/rv3/fix/` (until that scratchpad is cleared).
+
+Checked by running:
+
+- `scripts/check.sh` at `cb291d5`: all green, 31 passed, 0 failed, 0 skipped; no `hm-tests.*` / `hm-check.*` left in
+  `$TMPDIR`. The six drvPaths equal the ones evaluated at `8b4924b` (the commit before step 16): nothing built
+  changed. (`8871600`, a lock bump made later by a rebuild, moves them; not this lane's.)
+- Commits: house format, no body or trailer, author and committer darrenkuro, on `origin/main`. `dprint check` is
+  clean on the changed files it covers (`git-init.sh` line 36 fails as before, not this lane's line).
+- `_help`, in `zsh -f` with `nounset`, `errexit`, `errreturn`, `shwordsplit`, `ksharrays`, `warncreateglobal`,
+  `noglob`, `globsubst`, `extendedglob`: same text, status 0 with `-h`/`--help` first, 1 otherwise. Only the first
+  argument counts: `cmd -- -h`, `cmd x -h`, `-help`, `--help=1`, `-H` all reach the command. It reads no stdin,
+  touches no caller variable (`line`, `file`, `block`), and uses builtins only. A function with no source file, or
+  whose file is gone, answers "<name>: no header comment found" with status 0.
+- All 29 commands' help text read against their code: the nine new headers (`pull`, `git-init`, `gloc`, `search`,
+  `run`, `work`, `claude-usage`, `sync-local`, `sync-cloud`) say what the code does. All 29 public definitions have
+  the line; the two without it are in the parked `icon.sh`.
+- `_flags`, same option set: flags set, `usage:` on stderr, status 2 for `--`, `""`, a prefix (`--dry`), a bundle
+  (`-nn`), `--deep=1`, `-n --deep` as one word, a glob (`*`, `-?`), a spec-shaped argument. Its `_fl_` locals do not
+  hide a caller's `usage`, `arg` or `spec`. No caller still uses the `arg` it no longer declares (`backup` kept it).
+  Live functions: `tidy`, `archive`, `backup`, `anki-backup`, `logbook-backup` and `upgrade` with `-n junk` print
+  their old usage line and return 2 before anything else runs.
+- `_keep_latest` against the old inline loop on the same four files: same lines, same files left, also with equal
+  mtimes, a name starting with `-`, and under `nounset`, `errexit`, `pipefail`, `shwordsplit`, `ksharrays`. Real
+  `anki-backup --dry-run` and `logbook-backup -n`: plan printed, nothing copied, status 0.
+- Mutations on staged copies, each caught: the `_help` line removed or moved to the second line (help); fallback
+  removed (help, help_text); rule lines kept, any-position `-h` (help_text); `_keep_latest` without its guard, off
+  by one, oldest first, by name (keep_latest, backup_prune); a caller's prune removed or keeping 3 (backup_prune);
+  `_flags` without the comma case, returning 1, matching a prefix (flags; also archive, tidy_usage,
+  flags_callers). Five survived: see R11 and R14.
+
+The defaults taken:
+
+- **`upgrade` rejects extra arguments**: accept. Before, only `$1` was read, so `upgrade -n junk` was a dry run and
+  `upgrade "" x` a real one; both are now usage errors (2), before any side effect. Nothing in the repo, the
+  aliases or the claude-config skills calls it with arguments.
+- **Globs without `(N)`**: accept (`logbook-backup.sh` is parsed as bash by shellcheck and dprint, so `(N)` cannot
+  go there). One difference, not reachable today: the old loop expanded the glob inside a pipeline, so no match
+  printed "no matches found" and the function went on; now the glob is an argument, and no match aborts the
+  function and its callers (`backup` would stop without its summary). All three globs follow a `cp` or `mv` that
+  has just created a match.
+- **First-comment-block fallback**: accept. It is used by `tsync` and the three `dbx-*` only, and both files open
+  with the block that documents exactly those commands. `upgrade` does not use it (its header sits right above).
+  Nothing checks that it stays this way: R11.
+
+Per step:
+
+- **Step 16** (`447e9ed`): PASS, one low finding. `doctor --help` is now 0 with the header (was usage, 2), as the
+  log says; pass-through commands (`search -h`, `awake -h`, `tsync -h`, `dbx-status -h`, `vcompress -h`) answer
+  with our header where they used to hand `-h` on, as the plan asked.
+  - **R11** (low) `tests/functions.zsh:145-155`: `test_help` proves that some text comes out, not whose. A command
+    added without a header (or one whose header gets a blank line under it) silently answers with its file's first
+    block, which in `work.sh`, `gloc.sh`, `tidy.sh` or `archive.sh` is a helper's comment; mutations
+    "`work`'s header deleted" and "blank line above `pull() {`" pass. Fix, three parts. (a) line 145:
+    `local c flag text first line above`. (b) after line 154, inside the `for flag` loop:
+
+    ```zsh
+    [[ $text == *$c* ]] || { print -r -- "$c $flag: the help text never names $c"; exit 1; }
+    ```
+
+    and after that loop's `done` (line 155):
+
+    ```zsh
+    # only these answer with their file's first block; anywhere else that block is a helper's
+    above=""
+    for line in "${(@f)$(<${functions_source[$c]})}"; do
+        [[ $line == "$c() {"* ]] && break
+        above=$line
+    done
+    [[ $above == \#* || $c == (tsync|dbx-status|dbx-cloud|dbx-local) ]] ||
+        { print -r -- "$c: no comment right above its definition"; exit 1; }
+    ```
+
+    (c) the name check fails on `ccr` alone, whose help shows `$1` and `$@` but never a usage line: add
+    `# ccr <session-id> [claude args…]` as the first line of its header (`functions/ccr.sh:5`, above "Resume a
+    Claude Code session…"). With the three parts both mutations fail in `help`.
+- **Step 17** (`637c904`): PASS, one low finding, one nit. Both callers return on `--dry-run` before the prune, as
+  before; the order of the "pruned" lines is unchanged (db, then files).
+  - **R12** (low) `functions/_ui.sh:46-48`: the count is not checked, and an empty or negative one deletes every
+    file given: `_keep_latest "" a b c d` and `_keep_latest -1 …` pruned all four in the scratch dir (`[ 4 -gt "" ]`
+    is true in zsh, then `tail -n +1`). Both callers pass a literal `2`, so nothing is wrong today; a later caller
+    passing an unset variable would empty a Dropbox backup folder. Fix, after the `shift` on line 47:
+
+    ```zsh
+    # an empty or negative count would make tail list, and the loop delete, every file
+    if ! [ "$n" -ge 1 ] 2> /dev/null; then
+        echo "_keep_latest: the count must be 1 or more, got '$n'" >&2
+        return 2
+    fi
+    ```
+
+    (refuses `""`, `0`, `00`, `-1`, `x`, `1+1`; `2` and `1` pass). Test, replacing `tests/functions.zsh:565`:
+
+    ```zsh
+    eq "$(_keep_latest 1)" "" "no file"
+    local bad
+    for bad in "" 0 -1 x; do
+        _keep_latest "$bad" "$d"/* 2> /dev/null
+        eq "$?" 2 "count '$bad' refused"
+    done
+    ```
+
+    It fails on `773b5f2` ("count '' refused", after pruning `c 3` and `d 4` in the sandbox) and passes with the fix.
+  - **R13** (nit) `functions/_ui.sh:49`: `ls -t` lists a directory's contents, so a directory among the arguments
+    yields "pruned : <dir>:" and "pruned : <inner name>" lines and an `rm -f` of that bare inner name in the current
+    directory. Same in the old loops, and no directory matches the three globs. Fix: `command ls -td -- "$@"`.
+    With `-d`, a call with no file lists only `.`, so the cwd can no longer be pruned either.
+  - Not a finding, for Darren: `~/Library/CloudStorage/Dropbox/_backup/claude/logbook/` holds
+    `logbook-20261220T153100Z.db` beside today's `logbook-2026-12-23.db` (a real run at 13:40). The prune glob
+    `logbook-[0-9]*.db` matches both, so the next day's run deletes the 2026-12-20 snapshot as the third newest.
+    The glob is the old one, unchanged by this step; `files-*.tgz` there is not matched.
+- **Step 18** (`773b5f2`): PASS, one low finding. Every caller is shorter, the usage tests of steps 6 and 7 pass
+  unchanged, `backup` still hands `--dry-run` on.
+  - **R14** (low, the one most worth applying) `functions/_ui.sh:63-66`: the spec ties a flag to a variable by
+    name, and a misspelled name is accepted: `eval` sets a new global and the caller's `dry_run` stays `false`, so
+    `-n` runs for real. Before this step the assignment sat in the same `case` and could not drift. Mutations
+    `dry=--dry-run,-n` in `logbook-backup.sh` and in `upgrade.sh`, `dee=--deep` in `archive.sh` and
+    `ds=--ds-store` in `tidy.sh` all pass the 31 tests (the same typo in `tidy -n`, `archive -n`, `anki-backup`
+    and `backup` is caught). Fix: refuse a spec whose variable the caller did not declare, at the top of the
+    `while` loop on line 63:
+
+    ```zsh
+    # a misspelled name would leave the caller's variable false: -n would run for real
+    if ! eval "[ -n \"\${${1%%=*}+set}\" ]"; then
+        echo "_flags: ${1%%=*} is not declared by the caller" >&2
+        return 2
+    fi
+    ```
+
+    Every run of the command then stops with that line, so `test_flags_callers` (which compares the whole stderr)
+    catches all four mutations with no change. Test for `_flags` itself, after `tests/functions.zsh:513`:
+
+    ```zsh
+    err=$(_flags "x" a=-a nope=-n -- -a 2>&1)
+    eq "$?" 2 "undeclared variable refused"
+    eq "$err" "_flags: nope is not declared by the caller" "undeclared variable message"
+    ```
+
+    Fails on `773b5f2` (status 0), passes with the fix; safe under `nounset`.
+  - Not findings: a call without the `--` separator prints zsh's `shift` error and returns 0 (all six callers have
+    it); dropping the `,-n` short form from a spec is not caught by any test (it fails toward a usage error).
+
+BLOCKED: none. PENDING DELETIONS (reviewer's, all in the session scratchpad
+`/private/tmp/claude-501/s/843852039959/scratchpad`): the directory `rv3/` (staged copy `functions`, `scripts`,
+`tests`, `.shellcheckrc`; `fix/`, `newtests-old/`, `mut/` with 36 mutated copies, `w/`, `home/`; the scripts
+`helpall.zsh`, `help1.zsh`, `grep1.sh`, `drv.sh`, `mut.sh`, `mut2.sh`, `exp_flags.zsh`, `exp_keep.zsh`,
+`exp_help.zsh`, `live.zsh`; `check.out`, `drv.base`, `drv.head`, `review-16-18.md`).
