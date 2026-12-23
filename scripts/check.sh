@@ -70,8 +70,8 @@ if $fast; then
 elif ! command -v nix > /dev/null 2>&1; then
     bad "nix not on PATH"
 else
-    git status --porcelain | grep -q '^?? .*\.nix$' &&
-        echo "  warn  untracked .nix files (the flake does not see them): $(git status --porcelain | grep '^?? .*\.nix$' | cut -c4- | tr '\n' ' ')"
+    git status --porcelain -uall | grep -q '^?? .*\.nix$' &&
+        echo "  warn  untracked .nix files (the flake does not see them): $(git status --porcelain -uall | grep '^?? .*\.nix$' | cut -c4- | tr '\n' ' ')"
     for set in homeConfigurations darwinConfigurations; do
         attr=activationPackage.drvPath
         [ "$set" = darwinConfigurations ] && attr=system.drvPath
