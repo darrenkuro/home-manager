@@ -69,6 +69,8 @@ The darwin-store daemon (`modules/services/nix-daemon/spec.nix`) looks up the Ni
 
 `functions/*.sh`, sourced by `scripts/source.sh` (skips `_*.sh` helpers). Each file: `INSTALL_TAG` array (+ optional `INSTALL_PROFILE`) → dependency check via `_preamble.sh` → function definition. Tests: `tests/functions.zsh` (plain zsh, run `zsh -f tests/functions.zsh [name]`; part of `scripts/check.sh`). Helpers are top level and named `_<command>_…`, never defined inside a command (a run must leave nothing behind); `tests/functions.zsh` enforces it.
 
+`doctor` (`functions/doctor.sh`) is one `_doctor_<area>` function per check (● ok, ✗ counted, ▲ can't tell or hint), with a smaller set on Linux; `doctor <ssh-host>` (`doctor work`) runs that machine's own doctor over ssh.
+
 ### Config Files — Two Strategies
 
 1. **Nix-managed symlinks** (`xdg.configFile`) — read-only configs (dprint, claude hooks/CLAUDE.md, skills); starship reads `configs/starship.toml` in place via `STARSHIP_CONFIG`

@@ -653,6 +653,58 @@ test_doctor_hm_system() {
     has "$out" "n=0"
 }
 
+# Over ssh with the keychain locked, the three keychain-backed checks can't tell (▲)
+test_doctor_locked() {
+    jq() { :; }
+    load_one doctor.sh
+    claude() { :; }
+    security() { return 36; }
+    gh() { return 1; }
+    ssh() { print "Hi! You've successfully authenticated"; }
+    print "ssh-ed25519 AAAA t" > $SANDBOX/k.pub
+    _doctor_key_path() { print -rn -- $SANDBOX/k.pub; }
+    locked_run() {
+        local _issues=0
+        { _doctor_claude; _doctor_gh; _doctor_key; } > "$SANDBOX/locked.out"
+        plain "$(<$SANDBOX/locked.out)"
+        print "n=$_issues"
+    }
+    local out
+    out=$(SSH_CONNECTION="1.2.3.4 5 6.7.8.9 22" locked_run)
+    has "$out" "▲ Claude Code login: can't tell (keychain locked over ssh)"
+    has "$out" "▲ gh login: can't tell (keychain locked over ssh)"
+    has "$out" "▲ GitHub signing key registration: can't tell (keychain locked over ssh)"
+    has "$out" "n=0"
+    unset SSH_CONNECTION
+    out=$(locked_run)
+    has "$out" "✗ Claude Code login"
+    has "$out" "✗ gh: no github.com login"
+    has "$out" "✗ GitHub signing key registration"
+    has "$out" "n=3"
+}
+
+test_doctor_remote() {
+    jq() { :; }
+    load_one doctor.sh
+    doctor a b 2> /dev/null
+    eq "$?" 2 "doctor a b"
+    doctor --help 2> /dev/null
+    eq "$?" 2 "doctor --help"
+    ssh() { return 255; }
+    local err
+    err=$(doctor work 2>&1)
+    eq "$?" 1 "unreachable"
+    eq "$err" "doctor: work unreachable" "unreachable message"
+    ssh() { [[ ${@[-1]} == true ]] && return 0; print "remote ran: ${@[-1]}"; return 3; }
+    has "$(doctor work)" "remote ran: zsh -lc 'source \"\$HM/scripts/source.sh\" && doctor'"
+    doctor work > /dev/null
+    eq "$?" 3 "remote status comes back"
+    ssh() { [[ ${@[-1]} == true ]] && return 0; return 127; }
+    err=$(doctor work 2>&1)
+    eq "$?" 127 "no doctor there"
+    has "$err" "pull hm on work"
+}
+
 # ── Runner ───────────────────────────────────────────────────────────────────
 
 _tests() { # test names in file order

@@ -187,6 +187,8 @@ gh auth login -h github.com -p https -w   # darrenkuro
 re && doctor
 ```
 
+From then on, `doctor <ssh-host>` (`doctor work`) runs another machine's doctor from here.
+
 If the `sudo env ...` command still reports `Permission denied (publickey)`,
 confirm that `ssh-add -l` lists the key and that `ssh -T git@github.com` works
 as your normal user. Do not add a private key to `/var/root/.ssh`.

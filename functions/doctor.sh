@@ -2,7 +2,9 @@ INSTALL_TAG=(MAC LINUX)
 REQUIRED_TOOLS=(jq)
 _check_preamble || return 0
 
-# doctor — verify per-machine state that hm can't fully manage.
+# doctor [ssh-host] — verify per-machine state that hm can't fully manage.
+# With a host (`doctor work`) it runs that machine's own doctor over ssh (hm pulled there);
+# keychain-backed checks say "can't tell" there, as the login keychain stays locked over ssh.
 # Companion checklist: docs/manual-setup.md (add new items there first,
 # then a check here, then automate where possible).
 #
@@ -10,6 +12,14 @@ _check_preamble || return 0
 #
 # One function per area below; each adds to doctor's local _issues (dynamic scope).
 doctor() {
+    if [ $# -gt 1 ] || [ "${1#-}" != "${1-}" ]; then
+        echo "usage: doctor [ssh-host]" >&2
+        return 2
+    fi
+    if [ $# -eq 1 ]; then
+        _doctor_remote "$1"
+        return
+    fi
     local _issues=0
 
     _header "hm doctor ($HM_PROFILE)"
@@ -47,6 +57,26 @@ doctor() {
         _fail "$_issues issue(s) need attention"
         return 1
     fi
+}
+
+# _doctor_remote <host>: that machine's own doctor, its status passed back
+_doctor_remote() {
+    local _rc
+    if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "$1" true 2> /dev/null; then
+        echo "doctor: $1 unreachable" >&2
+        return 1
+    fi
+    ssh -o BatchMode=yes "$1" "zsh -lc 'source \"\$HM/scripts/source.sh\" && doctor'"
+    _rc=$?
+    [ "$_rc" -eq 127 ] && echo "doctor: $1 has no doctor (pull hm on $1)" >&2
+    return "$_rc"
+}
+
+# _doctor_locked: true over ssh on a Mac whose login keychain is locked, where the
+# keychain-backed checks (gh login, signing key, Claude login) can't tell
+_doctor_locked() {
+    [ "$HM_TAG" = MAC ] && [ -n "${SSH_CONNECTION-}" ] &&
+        ! security show-keychain-info "$HOME/Library/Keychains/login.keychain-db" > /dev/null 2>&1
 }
 
 # _doctor_bad <message> [fix line]…: one counted problem (✗) and how to fix it
@@ -236,6 +266,8 @@ _doctor_claude() {
         _doctor_bad "Claude Code binary" "fix: re (activation installs it)"
     elif security dump-keychain 2> /dev/null | grep -q "Claude Code-credentials"; then
         _done "Claude Code installed + logged in"
+    elif _doctor_locked; then
+        _warn "Claude Code login: can't tell (keychain locked over ssh)"
     else
         _doctor_bad "Claude Code login" "run: claude → /login"
     fi
@@ -249,15 +281,19 @@ _doctor_gh() {
     [ "$HM_TAG" = LINUX ] && _want=(darrenkuro) _login=""
     _gh=$(gh auth status --json hosts --jq \
         '.hosts["github.com"][]? | "\(.login) \(.active) \(.state)"' 2> /dev/null)
-    if [ -z "$_gh" ]; then
-        _doctor_bad "gh: no github.com login (or the keychain is locked over SSH)" \
+    if [ -z "$_gh" ] && _doctor_locked; then
+        _warn "gh login: can't tell (keychain locked over ssh)"
+    elif [ -z "$_gh" ]; then
+        _doctor_bad "gh: no github.com login" \
             "run: gh auth login -h github.com -p https -w$_login"
     else
         local _acct _bad=""
         for _acct in "${_want[@]}"; do
             printf '%s\n' "$_gh" | grep -q "^$_acct [a-z]* success$" || _bad="$_bad $_acct"
         done
-        if [ -n "$_bad" ]; then
+        if [ -n "$_bad" ] && _doctor_locked; then
+            _warn "gh login:$_bad: can't tell (keychain locked over ssh)"
+        elif [ -n "$_bad" ]; then
             _doctor_bad "gh: not logged in:$_bad" \
                 "run: gh auth login -h github.com -p https -w   (then gh auth switch -u darrenkuro if it changed the active account)"
         elif ! printf '%s\n' "$_gh" | grep -q '^darrenkuro true '; then
@@ -298,6 +334,8 @@ _doctor_key() {
     # list is public, so the gh token needs no extra scope.
     if gh api users/darrenkuro/ssh_signing_keys --jq '.[].key' 2> /dev/null | grep -qF "$(cut -d' ' -f1,2 "$_key" 2> /dev/null)"; then
         _done "GitHub signing key registered"
+    elif _doctor_locked; then
+        _warn "GitHub signing key registration: can't tell (keychain locked over ssh)"
     else
         _doctor_bad "GitHub signing key registration" "GitHub → Settings → SSH and GPG keys → New SSH key → Signing Key (pbcopy < $_key)"
     fi
