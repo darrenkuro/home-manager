@@ -558,6 +558,8 @@ two known `archive.sh` SC2329 notes, cleared in step 6).
 - [x] step 13: `doctor <host>` — `0b9e2ef` (23 passed; `doctor work` ran the iMac's old doctor)
 - [x] step 14: unused-command verdicts in `.claude/todo.md` — `d503446`
 - [x] step 15: close-out (todo, lessons, this log)
+- [x] review round 1 (8–15) fixed: R6 `5f6d692`, R7 `a903852`, R8+R9 `57bc758` (25 passed; `check.sh` all green, six
+      drvPaths unchanged; R10 left for Darren)
 
 ## Review: steps 0–7 (round 1)
 
