@@ -1,6 +1,6 @@
 # Overnight 2026-12-22/23, hm lane (L4): functions, tests, doctor
 
-Status: done (steps 0–15, 2026-12-23, see Run log; 16–18 optional: skipped, not started; 19 waits on L9)
+Status: done (steps 0–15, 2026-12-23, see Run log; 16–18 optional: done, each one revertible commit awaiting Darren's veto; 19 waits on L9)
 
 Decisions come from `~/Documents/tasks/.claude/architecture-overnight-2026-12-22.md` § 3 (this lane),
 § 8 "Consumer" (step 19 only) and § "Subagent rules" (binding for every stage: read it first).
@@ -560,6 +560,12 @@ two known `archive.sh` SC2329 notes, cleared in step 6).
 - [x] step 15: close-out (todo, lessons, this log)
 - [x] review round 1 (8–15) fixed: R6 `5f6d692`, R7 `a903852`, R8+R9 `57bc758` (25 passed; `check.sh` all green, six
       drvPaths unchanged; R10 left for Darren)
+- [x] step 16: `-h`/`--help` from the header comment — `447e9ed` (27 passed; headers added to pull, git-init, gloc,
+      search, run, claude-usage, work, sync-local/-cloud usage; `doctor --help` now 0, its usage test uses `--bogus`)
+- [x] step 17: `_keep_latest` — `637c904` (29 passed; the old callers pass the same sandbox prune test; real
+      `anki-backup --dry-run` / `logbook-backup -n` only)
+- [x] step 18: `_flags` — `773b5f2` (31 passed; every caller shorter; usage lines unchanged; real `archive -n` and
+      `tidy -n --ds-store` output identical before and after; `upgrade` now rejects extra arguments)
 
 ## Review: steps 0–7 (round 1)
 
