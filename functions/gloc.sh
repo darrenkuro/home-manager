@@ -3,7 +3,7 @@ INSTALL_PROFILE=(PERSONAL WORK)
 REQUIRED_TOOLS=(git tokei)
 _check_preamble || return 0
 
-normalize_repo_url() {
+_gloc_repo_url() {
     local input="$1"
     input="${input#"${input%%[![:space:]]*}"}" # trim leading space
     input="${input%"${input##*[![:space:]]}"}" # trim trailing space
@@ -27,7 +27,7 @@ gloc() {
 
     local input="$1"
     local repo_url
-    repo_url="$(normalize_repo_url "$input")"
+    repo_url="$(_gloc_repo_url "$input")"
 
     local tmp_dir
     tmp_dir="$(mktemp -d)"

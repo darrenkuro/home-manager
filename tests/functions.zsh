@@ -54,6 +54,31 @@ has() {
 # mac_only: skip the test off macOS (this file also runs on ft and hetzner)
 mac_only() { [[ $OSTYPE == darwin* ]] || exit 77; }
 
+# stub_tools: define every REQUIRED_TOOLS name as a no-op function
+stub_tools() {
+    local tool
+    for tool in $(required_tools); do eval "$tool() { :; }"; done
+}
+
+# zsh's own bookkeeping parameters, which change with every command (a pattern)
+skip_params='(_|\?|status|pipestatus|LINENO|RANDOM|SECONDS|EPOCHSECONDS|EPOCHREALTIME|TTYIDLE|funcstack|funcfiletrace|funcsourcetrace|functrace|history|historywords|MATCH|MBEGIN|MEND|match|mbegin|mend|OPTARG|OPTIND|REPLY|reply|ERRNO|PWD|OLDPWD|zsh_eval_context|ZSH_EVAL_CONTEXT|ZSH_SUBSHELL|dirstack|jobdirs|jobstates|jobtexts|parameters|functions|functions_source|dis_functions|dis_functions_source|aliases|galiases|saliases|builtins|commands|options|modules|nameddirs|userdirs|usergroups|widgets|keymaps|patchars|reswords|dis_aliases|dis_galiases|dis_saliases|dis_builtins|dis_patchars|dis_reswords|signals|termcap|terminfo|sysparams|errnos|epochtime|mapfile|langinfo|_comps|_comp_*)'
+
+# snapshot: function and global parameter names, one per line (pure zsh:
+# tests stub tools such as grep)
+snapshot() {
+    local -a _snap=(${(ok)parameters})
+    print -rl -- "f:"${^${(ok)functions}} "p:"${^${_snap:#${~skip_params}}}
+}
+
+# unchanged <before> <after> <label>: fail with the added and removed names
+unchanged() {
+    local -a b=("${(@f)1}") a=("${(@f)2}")
+    local -a added=(${a:|b}) removed=(${b:|a})
+    ((${#added} + ${#removed} == 0)) && return 0
+    printf '%s\n  added:   %s\n  removed: %s\n' "$3" "${added[*]}" "${removed[*]}"
+    exit 1
+}
+
 # Every tool name listed in a REQUIRED_TOOLS=(…) line of functions/*.sh
 required_tools() {
     setopt localoptions extendedglob
@@ -72,19 +97,17 @@ required_tools() {
 # Which public commands each machine gets. Derived from the INSTALL_TAG /
 # INSTALL_PROFILE lines of functions/*.sh; with every REQUIRED_TOOLS name
 # stubbed, the result does not depend on what this machine has installed.
-# normalize_repo_url (gloc.sh) is a known stray helper.
 test_load() {
     local -A want=(
-        "MAC PERSONAL MAC" "anki-backup anki-restore archive awake backup btreset ccr claude-usage clean clipreset dbx-cloud dbx-local dbx-status doctor git-init gloc lman logbook-backup noise normalize_repo_url pull run search sync-cloud sync-local tidy tsync upgrade vcompress work"
-        "MAC WORK MAC-WORK" "archive awake backup ccr claude-usage clean doctor git-init gloc lman noise normalize_repo_url pull run search sync-cloud sync-local tidy upgrade vcompress work"
-        "LINUX PERSONAL FT" "clean git-init gloc normalize_repo_url pull run vcompress"
+        "MAC PERSONAL MAC" "anki-backup anki-restore archive awake backup btreset ccr claude-usage clean clipreset dbx-cloud dbx-local dbx-status doctor git-init gloc lman logbook-backup noise pull run search sync-cloud sync-local tidy tsync upgrade vcompress work"
+        "MAC WORK MAC-WORK" "archive awake backup ccr claude-usage clean doctor git-init gloc lman noise pull run search sync-cloud sync-local tidy upgrade vcompress work"
+        "LINUX PERSONAL FT" "clean git-init gloc pull run vcompress"
         "LINUX SERVER HETZNER" "clean git-init pull"
     )
     local machine out
     for machine in "${(@k)want}"; do
         out=$(
-            local tool
-            for tool in $(required_tools); do eval "$tool() { :; }"; done
+            stub_tools
             local -a before=(${(k)functions})
             load ${=machine} > "$SANDBOX/load.out" 2>&1
             [[ -s $SANDBOX/load.out ]] && { print "printed: $(<$SANDBOX/load.out)"; exit 1; }
@@ -160,8 +183,7 @@ test_tildify() {
 # _tilde broke ~<TAB>). zsh -f keeps the compiled-in $fpath, which holds the
 # completion functions.
 test_no_shadow() {
-    local tool
-    for tool in $(required_tools); do eval "$tool() { :; }"; done
+    stub_tools
     local -a before=(${(k)functions})
     load MAC PERSONAL MAC > /dev/null 2>&1
     local -a ours=(${${(k)functions}:|before}) clash=()
@@ -175,6 +197,53 @@ test_no_shadow() {
     eq "${+functions[_tilde]}" 0 "_tilde is not defined"
     local -a found=($^fpath/_tilde(N))
     ((${#found})) || exit 77 # this zsh ships no _tilde: nothing to prove
+}
+
+# Every _function is a shared helper or carries its command's name:
+# _<word>_… where <word> is the first -separated word of a public command.
+test_helper_names() {
+    stub_tools
+    local -a before=(${(k)functions})
+    load MAC PERSONAL MAC > /dev/null 2>&1
+    local -a ours=(${${(k)functions}:|before})
+    local -a shared=(_check_preamble _header _task _done _fail _skip _warn _item _tildify _span)
+    local -A words
+    local fn bad=()
+    for fn in ${ours:#_*}; do words[${fn%%-*}]=1; done
+    for fn in ${(M)ours:#_*}; do
+        ((${shared[(Ie)$fn]})) && continue
+        [[ $fn == _*_* && -n ${words[${${fn#_}%%_*}]} ]] && continue
+        bad+=($fn)
+    done
+    eq "${(o)bad[*]}" "" "helpers named outside the rule"
+}
+
+test_gloc_repo_url() {
+    stub_tools
+    load MAC PERSONAL MAC > /dev/null 2>&1
+    eq "$(_gloc_repo_url user/repo)" https://github.com/user/repo "user/repo"
+    eq "$(_gloc_repo_url '  /user/repo.git ')" https://github.com/user/repo "slash, .git, spaces"
+    eq "$(_gloc_repo_url https://github.com/u/r)" https://github.com/u/r "https URL"
+    eq "$(_gloc_repo_url git@github.com:u/r.git)" git@github.com:u/r.git "ssh URL"
+}
+
+# gloc leaves no function or global parameter behind, on success or failure
+test_gloc_leak() {
+    stub_tools
+    load MAC PERSONAL MAC > /dev/null 2>&1
+    local before after rc
+    before=$(snapshot)
+    gloc a/b > /dev/null 2>&1
+    rc=$?
+    eq "$rc" 0 "gloc with working git and tokei"
+    git() { return 1; }
+    gloc a/b > /dev/null 2>&1
+    rc=$?
+    eq "$rc" 1 "gloc with failing git"
+    unfunction git
+    git() { :; } # back to the stub the snapshot saw
+    after=$(snapshot)
+    unchanged "$before" "$after" "functions and parameters after gloc"
 }
 
 # ── Runner ───────────────────────────────────────────────────────────────────
