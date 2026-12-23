@@ -229,6 +229,20 @@ test_helper_names() {
     eq "${(o)bad[*]}" "" "helpers named outside the rule"
 }
 
+# No function is defined inside another: every definition in functions/*.sh starts in column 0
+test_no_nested_functions() {
+    setopt localoptions extendedglob
+    local f line
+    local -a bad
+    for f in "$ROOT"/functions/*.sh; do
+        for line in "${(@f)$(<$f)}"; do
+            [[ $line == [[:space:]]##(function[[:space:]]##|)[A-Za-z_][A-Za-z0-9_-]#[[:space:]]#\(\)[[:space:]]#\{* ]] &&
+                bad+=("${f:t}: ${line##[[:space:]]##}")
+        done
+    done
+    eq "${(F)bad}" "" "functions defined inside a function"
+}
+
 test_gloc_repo_url() {
     stub_tools
     load MAC PERSONAL MAC > /dev/null 2>&1
