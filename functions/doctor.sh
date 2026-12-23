@@ -14,6 +14,7 @@ doctor() {
 
     _header "hm doctor ($HM_PROFILE)"
 
+    _doctor_hm
     # Linux runs a subset: ft (personal) and hetzner (server, which checks its own health)
     if [ "$HM_TAG" = MAC ]; then
         _doctor_shortcuts
@@ -55,6 +56,132 @@ _doctor_bad() {
     local _fix
     for _fix in "$@"; do _item "$_fix"; done
     _issues=$((_issues + 1))
+}
+
+# --- hm itself: the repo is committed, pushed and pulled, and this machine runs what it holds
+_doctor_hm() {
+    local _state="${XDG_STATE_HOME:-$HOME/.local/state}"
+    _doctor_hm_repo "$HM"
+    _doctor_hm_applied "$HM" "$_state/home-manager/gcroots/current-home" "$_state/nix/profiles/home-manager" \
+        /nix/var/nix/profiles/system
+}
+
+# _doctor_hm_repo <repo>: uncommitted, not pushed, behind
+_doctor_hm_repo() {
+    local _hm=$1 _stale="" _st _tracked _untracked _ahead _behind _what="" _fixes=()
+    GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=5' GIT_TERMINAL_PROMPT=0 \
+        git -C "$_hm" fetch -q > /dev/null 2>&1 || _stale=" (as of the last fetch)"
+    if ! git -C "$_hm" rev-parse -q --verify '@{upstream}' > /dev/null 2>&1; then
+        _warn "hm repo: can't tell (no upstream branch)"
+        return 0
+    fi
+    _st=$(git -C "$_hm" status --porcelain 2> /dev/null)
+    _untracked=$(printf '%s\n' "$_st" | grep -c '^??')
+    _tracked=$(printf '%s\n' "$_st" | grep -c -v -e '^??' -e '^$')
+    _ahead=$(git -C "$_hm" rev-list --count '@{upstream}..HEAD' 2> /dev/null)
+    _behind=$(git -C "$_hm" rev-list --count 'HEAD..@{upstream}' 2> /dev/null)
+    if [ "$_tracked$_untracked$_ahead$_behind" = 0000 ]; then
+        _done "hm repo (clean, pushed, up to date)"
+        return 0
+    fi
+    [ "$_tracked" -gt 0 ] && _what="$_what, $_tracked uncommitted"
+    [ "$_untracked" -gt 0 ] && _what="$_what, $_untracked untracked"
+    if [ "$_tracked" -gt 0 ] || [ "$_untracked" -gt 0 ]; then
+        _fixes+=("commit (or drop) them: flakes only see tracked files")
+    fi
+    [ "$_ahead" -gt 0 ] && _what="$_what, $_ahead not pushed" _fixes+=("run: git -C \$HM push")
+    if [ "$_behind" -gt 0 ]; then
+        _what="$_what, $_behind behind$_stale"
+        if [ "$HM_TAG" = LINUX ]; then _fixes+=("run: hmpll, then re"); else _fixes+=("run: re (it pulls first)"); fi
+    fi
+    _doctor_bad "hm repo: ${_what#, }" "${_fixes[@]}"
+}
+
+# _doctor_hm_applied <repo> <generation link> <fallback profile> <system link>: the home-manager
+# generation this machine runs is the one the repo's working tree evaluates to (exact, no rebuild)
+_doctor_hm_applied() {
+    local _hm=$1 _link=$2 _profile=$3 _sys=$4 _m _applied _want _darwin _since _c
+    _m=$(printf '%s' "$HM_NAME" | tr '[:upper:]' '[:lower:]')
+    _task "hm applied (evaluating…)"
+    if ! command -v nix > /dev/null 2>&1; then
+        _doctor_cant "hm applied: can't tell (nix not on PATH)"
+        return 0
+    fi
+    _applied=$(readlink "$_link" 2> /dev/null) || _applied=$(readlink -f "$_profile" 2> /dev/null)
+    if [ -z "$_applied" ]; then
+        _doctor_cant "hm applied: can't tell (no generation link at $(_tildify "$_link"))"
+        return 0
+    fi
+    if ! _want=$(_doctor_hm_eval "$_hm" "$_m" "homeConfigurations.$_m.activationPackage.outPath"); then
+        _doctor_cant "hm applied: can't tell (${_want:-nix eval failed})"
+        return 0
+    fi
+    if [ "$_want" = "$_applied" ]; then
+        _done "hm applied (generation matches the repo)"
+    elif [ "$HM_TAG" = MAC ] &&
+        _darwin=$(_doctor_hm_eval "$_hm" "$_m" "darwinConfigurations.$_m.config.home-manager.users.$USER.home.activationPackage.outPath") &&
+        [ "$_darwin" = "$_applied" ]; then
+        _done "hm applied (applied by sure)"
+        return 0
+    else
+        [ -L "$_link" ] || _link=$_profile
+        _since=$(_doctor_mtime "$_link")
+        local _commits=()
+        if [ -n "$_since" ]; then
+            while read -r _c; do
+                [ -n "$_c" ] && _commits+=("$_c")
+            done <<< "$(git -C "$_hm" log -5 --since="@$_since" --format='%h %s' 2> /dev/null)"
+        fi
+        _doctor_bad "hm not applied: a rebuild would change this machine" "run: re" "${_commits[@]}"
+    fi
+    [ "$HM_TAG" = MAC ] && _doctor_hm_system "$_hm" "$_sys"
+    return 0
+}
+
+# _doctor_hm_eval <repo> <machine> <flake attr>: the attr's outPath, or the first error line and
+# status 1. Cached per HEAD and working-tree diff, so only the first run after a change pays ~4 s.
+_doctor_hm_eval() {
+    local _hm=$1 _attr=$3 _cache="${XDG_CACHE_HOME:-$HOME/.cache}/hm/doctor-want-$2" _key _out
+    _key="$(git -C "$_hm" rev-parse HEAD 2> /dev/null)-$(git -C "$_hm" diff HEAD 2> /dev/null | cksum | cut -d' ' -f1)"
+    if [ "$(head -1 "$_cache" 2> /dev/null)" = "$_key" ]; then
+        _out=$(awk -v a="$_attr" 'NR > 1 && $1 == a { print $2; exit }' "$_cache")
+        [ -n "$_out" ] && printf '%s' "$_out" && return 0
+    else
+        mkdir -p "${_cache%/*}" && printf '%s\n' "$_key" > "$_cache"
+    fi
+    if ! _out=$(nix eval --offline --raw "$_hm#$_attr" 2> "$_cache.err"); then
+        grep -m1 'error:' "$_cache.err" | sed 's/^[[:space:]]*//'
+        return 1
+    fi
+    printf '%s %s\n' "$_attr" "$_out" >> "$_cache"
+    printf '%s' "$_out"
+}
+
+# _doctor_hm_system <repo> <system link>: a hint (Mac) at commits since the last `sure` that only it applies
+_doctor_hm_system() {
+    # What `sure` alone applies: keep in step with what darwin.nix imports
+    local _paths=(darwin.nix profiles lib modules/services scripts/btm-patch-nix.sh)
+    local _hm=$1 _since _n _c
+    _since=$(_doctor_mtime "$2")
+    [ -n "$_since" ] || return 0
+    _n=$(git -C "$_hm" rev-list --count --since="@$_since" HEAD -- "${_paths[@]}" 2> /dev/null)
+    [ "${_n:-0}" -gt 0 ] || return 0
+    _warn "$_n commit(s) since the last sure ($(date -r "$_since" +%Y-%m-%d)) touch the system half"
+    while read -r _c; do
+        _item "$_c"
+    done <<< "$(git -C "$_hm" log -5 --since="@$_since" --format='%h %s' -- "${_paths[@]}")"
+    _item "run: sure"
+}
+
+# _doctor_mtime <path>: its own mtime (a link's, not its target's) in epoch seconds
+_doctor_mtime() {
+    if [ "$HM_TAG" = LINUX ]; then stat -c %Y "$1" 2> /dev/null; else /usr/bin/stat -f %m "$1" 2> /dev/null; fi
+}
+
+# _doctor_cant <message>: ▲ in place of a pending _task line
+_doctor_cant() {
+    printf '\r\033[K'
+    _warn "$1"
 }
 
 # --- Window tiling shortcuts (managed by modules/system/symbolic-hotkeys.nix)

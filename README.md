@@ -178,7 +178,8 @@ After activation, `re` and `sure` automatically keep using `mac-work`.
 Then log in to gh, which the repos you work in use over HTTPS (nothing hm runs
 needs it; see `docs/git-auth.md`). Log in the work account first and
 `darrenkuro` last, so `darrenkuro` ends up active without a switch, then run
-`re` and `doctor`:
+`re` and `doctor` (its first lines say whether the repo is clean and pushed and
+this machine runs what it holds):
 
 ```bash
 gh auth login -h github.com -p https -w   # pedago42tirana

@@ -446,14 +446,14 @@ n=5" "_doctor_bad output and count"
 test_doctor_parts() {
     jq() { :; }
     load_one doctor.sh
-    local -a parts=(shortcuts alfred claude gh key pushurl hetzner server disk jobs backups wakatime touchid apps reboot)
+    local -a parts=(hm shortcuts alfred claude gh key pushurl hetzner server disk jobs backups wakatime touchid apps reboot)
     local p
     for p in $parts; do eval "_doctor_$p() { print -r -- $p >> \"\$SANDBOX/parts\"; }"; done
     local -A want=(
-        "MAC PERSONAL" "shortcuts alfred claude gh key pushurl hetzner disk jobs backups wakatime touchid apps reboot"
-        "MAC WORK" "shortcuts alfred claude gh key pushurl disk jobs wakatime touchid apps reboot"
-        "LINUX PERSONAL" "gh key disk wakatime reboot"
-        "LINUX SERVER" "key server"
+        "MAC PERSONAL" "hm shortcuts alfred claude gh key pushurl hetzner disk jobs backups wakatime touchid apps reboot"
+        "MAC WORK" "hm shortcuts alfred claude gh key pushurl disk jobs wakatime touchid apps reboot"
+        "LINUX PERSONAL" "hm gh key disk wakatime reboot"
+        "LINUX SERVER" "hm key server"
     )
     local machine
     for machine in "${(@k)want}"; do
@@ -518,6 +518,139 @@ test_doctor_reboot() {
     eq "$(plain "$(_doctor_reboot)")" "  ▲ up 20 days, restart when convenient" "20 days up"
     sysctl() { print "{ sec = $((now - 3600)), usec = 5 } Tue Dec 22 10:14:01 2026"; }
     eq "$(_doctor_reboot)" "" "neither"
+}
+
+# git as a throwaway identity (the sandbox has no git config)
+g() { git -c user.name=t -c user.email=t@t -c commit.gpgsign=false "$@"; }
+
+# hm_repo <name>: $SANDBOX/<name>/repo with one pushed commit, origin a bare repo beside it
+hm_repo() {
+    local d=$SANDBOX/$1
+    mkdir -p "$d"
+    git init -q --bare "$d/origin.git"
+    g clone -q "$d/origin.git" "$d/repo" 2> /dev/null
+    print a > "$d/repo/a"
+    g -C "$d/repo" add a && g -C "$d/repo" commit -qm one && g -C "$d/repo" push -q origin HEAD 2> /dev/null
+}
+
+# hm_doc <fn> <args>…: run a doctor part, print its plain output and the count
+hm_doc() {
+    local _issues=0
+    "$@" > "$SANDBOX/hm.out"
+    plain "$(<$SANDBOX/hm.out)"
+    print "n=$_issues"
+}
+
+test_doctor_hm_repo() {
+    jq() { :; }
+    load_one doctor.sh
+    hm_repo hmr
+    local r=$SANDBOX/hmr/repo out
+    has "$(hm_doc _doctor_hm_repo $r)" "● hm repo (clean, pushed, up to date)"
+    print b >> $r/a
+    out=$(hm_doc _doctor_hm_repo $r)
+    has "$out" "✗ hm repo: 1 uncommitted"
+    has "$out" "flakes only see tracked files"
+    has "$out" "n=1"
+    g -C $r checkout -q a
+    print n > $r/new
+    has "$(hm_doc _doctor_hm_repo $r)" "✗ hm repo: 1 untracked"
+    /bin/rm $r/new
+    g -C $r commit -qm two --allow-empty
+    out=$(hm_doc _doctor_hm_repo $r)
+    has "$out" "✗ hm repo: 1 not pushed"
+    has "$out" 'git -C $HM push'
+    g -C $r push -q origin HEAD 2> /dev/null
+    g clone -q "$SANDBOX/hmr/origin.git" "$SANDBOX/hmr/other" 2> /dev/null
+    g -C "$SANDBOX/hmr/other" commit -qm three --allow-empty
+    g -C "$SANDBOX/hmr/other" push -q origin HEAD 2> /dev/null
+    out=$(HM_TAG=LINUX hm_doc _doctor_hm_repo $r)
+    has "$out" "✗ hm repo: 1 behind"
+    has "$out" "run: hmpll, then re"
+    g -C $r branch -q --unset-upstream
+    out=$(hm_doc _doctor_hm_repo $r)
+    has "$out" "▲ hm repo: can't tell (no upstream branch)"
+    has "$out" "n=0"
+}
+
+# nix stub: outPath per attr from $SANDBOX/nix.<home|darwin>, each call logged
+hm_nix() {
+    nix() {
+        print -r -- "$*" >> "$SANDBOX/nix.calls"
+        local a=${@[-1]}
+        [[ -e $SANDBOX/nix.fail ]] && { print -u2 "warning: dirty"; print -u2 "error: flake input missing"; return 1; }
+        [[ $a == *homeConfigurations* ]] && print -rn -- "$(<$SANDBOX/nix.home)" || print -rn -- "$(<$SANDBOX/nix.darwin)"
+    }
+}
+
+test_doctor_hm_applied() {
+    mac_only # the commit list reads the link mtime with BSD stat
+    jq() { :; }
+    load_one doctor.sh
+    hm_repo hma
+    hm_nix
+    local r=$SANDBOX/hma/repo link=$SANDBOX/hma/current-home sys=$SANDBOX/hma/system out
+    ln -s /nix/store/aaa-home $link
+    touch -h -t 202001010000 $link
+    ln -s system-1-link $sys
+    touch -h -t 203001010000 $sys # in the future: no system hint here
+    print -n /nix/store/aaa-home > $SANDBOX/nix.home
+    print -n /nix/store/ddd-home > $SANDBOX/nix.darwin
+    HM_NAME=MAC
+    out=$(hm_doc _doctor_hm_applied $r $link /nonexistent $sys)
+    has "$out" "● hm applied (generation matches the repo)"
+    has "$out" "n=0"
+    has "$(<$SANDBOX/nix.calls)" "eval --offline --raw $r#homeConfigurations.mac.activationPackage.outPath"
+    : > $SANDBOX/nix.calls
+    hm_doc _doctor_hm_applied $r $link /nonexistent $sys > /dev/null
+    eq "$(<$SANDBOX/nix.calls)" "" "cached: no second eval"
+    g -C $r commit -qm two --allow-empty
+    hm_doc _doctor_hm_applied $r $link /nonexistent $sys > /dev/null
+    has "$(<$SANDBOX/nix.calls)" "homeConfigurations.mac"
+    : > $SANDBOX/nix.calls
+    print -n /nix/store/bbb-home > $SANDBOX/nix.home
+    print -n /nix/store/aaa-home > $SANDBOX/nix.darwin
+    print c >> $r/a # a working-tree change is a new cache key
+    out=$(hm_doc _doctor_hm_applied $r $link /nonexistent $sys)
+    has "$out" "● hm applied (applied by sure)"
+    has "$(<$SANDBOX/nix.calls)" "darwinConfigurations.mac.config.home-manager.users.$USER.home.activationPackage.outPath"
+    g -C $r checkout -q a
+    print -n /nix/store/ddd-home > $SANDBOX/nix.darwin
+    g -C $r commit -qm three --allow-empty
+    out=$(hm_doc _doctor_hm_applied $r $link /nonexistent $sys)
+    has "$out" "✗ hm not applied: a rebuild would change this machine"
+    has "$out" "→ run: re"
+    has "$out" " three"
+    has "$out" " one"
+    has "$out" "n=1"
+    out=$(HM_TAG=LINUX hm_doc _doctor_hm_applied $r $link /nonexistent $sys)
+    has "$out" "✗ hm not applied"
+    : > $SANDBOX/nix.fail
+    g -C $r commit -qm four --allow-empty
+    out=$(hm_doc _doctor_hm_applied $r $link /nonexistent $sys)
+    has "$out" "▲ hm applied: can't tell (error: flake input missing)"
+    has "$out" "n=0"
+    out=$(hm_doc _doctor_hm_applied $r $SANDBOX/hma/none /nonexistent $sys)
+    has "$out" "▲ hm applied: can't tell (no generation link"
+}
+
+test_doctor_hm_system() {
+    mac_only
+    jq() { :; }
+    load_one doctor.sh
+    hm_repo hms
+    local r=$SANDBOX/hms/repo sys=$SANDBOX/hms/system out
+    ln -s system-1-link $sys
+    touch -h -t 202001010000 $sys
+    mkdir -p $r/functions
+    print d > $r/darwin.nix && g -C $r add darwin.nix && g -C $r commit -qm "touch darwin"
+    print x > $r/functions/x && g -C $r add functions/x && g -C $r commit -qm "touch functions"
+    out=$(hm_doc _doctor_hm_system $r $sys)
+    has "$out" "▲ 1 commit(s) since the last sure (2020-01-01) touch the system half"
+    has "$out" " touch darwin"
+    [[ $out == *"touch functions"* ]] && { print "functions/x listed"; exit 1; }
+    has "$out" "→ run: sure"
+    has "$out" "n=0"
 }
 
 # ── Runner ───────────────────────────────────────────────────────────────────
