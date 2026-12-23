@@ -23,9 +23,10 @@ _item() { printf '    %b→%b %s\n' "$_C_DIM" "$_C_RESET" "$1"; }
 typeset -g _BACKUP_ROOT="$HOME/Library/CloudStorage/Dropbox/_backup/claude" \
     _ANKI_PROFILE="$HOME/Library/Application Support/Anki2/Darren Kuro"
 
-# tilde-abbreviate a path for display
+# tilde-abbreviate a path for display. Not `_tilde`: zsh's completion system owns
+# that name (it completes ~<TAB>), and ours replaced it.
 # shellcheck disable=SC2088  # the ~ is display text, never expanded
-_tilde() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
+_tildify() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
 
 # seconds as a short span: 42m, 5h, 3d
 _span() {

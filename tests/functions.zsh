@@ -149,11 +149,32 @@ test_span() {
     eq "$(_span 172800)" 2d "172800"
 }
 
-test_tilde() {
+test_tildify() {
     source "$ROOT/functions/_ui.sh"
-    eq "$(_tilde "$HOME/a b")" "~/a b" "under HOME"
-    eq "$(_tilde /tmp/x)" /tmp/x "outside HOME"
-    eq "$(_tilde "$HOME")" "$HOME" "bare HOME"
+    eq "$(_tildify "$HOME/a b")" "~/a b" "under HOME"
+    eq "$(_tildify /tmp/x)" /tmp/x "outside HOME"
+    eq "$(_tildify "$HOME")" "$HOME" "bare HOME"
+}
+
+# No function of ours may replace a zsh function of the same name (the old
+# _tilde broke ~<TAB>). zsh -f keeps the compiled-in $fpath, which holds the
+# completion functions.
+test_no_shadow() {
+    local tool
+    for tool in $(required_tools); do eval "$tool() { :; }"; done
+    local -a before=(${(k)functions})
+    load MAC PERSONAL MAC > /dev/null 2>&1
+    local -a ours=(${${(k)functions}:|before}) clash=()
+    local fn dir
+    for fn in $ours; do
+        for dir in $fpath; do
+            [[ -e $dir/$fn ]] && clash+=("$fn ($dir)")
+        done
+    done
+    eq "${clash[*]}" "" "functions that shadow an \$fpath file"
+    eq "${+functions[_tilde]}" 0 "_tilde is not defined"
+    local -a found=($^fpath/_tilde(N))
+    ((${#found})) || exit 77 # this zsh ships no _tilde: nothing to prove
 }
 
 # ── Runner ───────────────────────────────────────────────────────────────────

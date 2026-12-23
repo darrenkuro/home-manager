@@ -133,13 +133,13 @@ tidy() {
         local p="$1"
         [[ -e "$p" || -L "$p" ]] || return 0
         if [[ -L "$p" ]] && readlink "$p" | grep -q '/nix/store'; then
-            _item "skip $(_tilde "$p") (home-manager symlink)"
+            _item "skip $(_tildify "$p") (home-manager symlink)"
             return 0
         fi
         if $dry_run; then
-            _item "would remove $(_tilde "$p")"
+            _item "would remove $(_tildify "$p")"
         else
-            /bin/rm -rf "$p" 2> /dev/null && _item "removed $(_tilde "$p")"
+            /bin/rm -rf "$p" 2> /dev/null && _item "removed $(_tildify "$p")"
         fi
         removed=$((removed + 1))
     }
@@ -162,9 +162,9 @@ tidy() {
     _clear_contents() {
         local dir="${1:A}" # resolved: lsof reports real paths
         [[ -d "$dir" ]] || return 0
-        _task "$(_tilde "$dir")"
+        _task "$(_tildify "$dir")"
         if [[ -z "$open_paths" ]]; then
-            _fail "$(_tilde "$dir") not cleared (lsof listed no open files, so in-use entries are unknown)"
+            _fail "$(_tildify "$dir") not cleared (lsof listed no open files, so in-use entries are unknown)"
             return 0
         fi
         local entry kb=0 kept=0 note=""
@@ -181,7 +181,7 @@ tidy() {
             _item "would free ~$((kb / 1024))MB$note"
         else
             ((${#doomed})) && /bin/rm -rf "${doomed[@]}" 2> /dev/null
-            _done "$(_tilde "$dir") (${_C_DIM}~$((kb / 1024))MB$note${_C_RESET})"
+            _done "$(_tildify "$dir") (${_C_DIM}~$((kb / 1024))MB$note${_C_RESET})"
         fi
     }
 
@@ -418,7 +418,7 @@ tidy() {
         val="${(P)var}" # indirect: value of the env var *named* $var
         if [[ -e "$HOME/$name" && -n "$val" ]]; then
             printf '  %b⚠%b %s exists but %b$%s%b→%s %b(stale copy — safe to remove)%b\n' \
-                "$_C_YELLOW" "$_C_RESET" "$name" "$_C_BOLD" "$var" "$_C_RESET" "$(_tilde "$val")" "$_C_DIM" "$_C_RESET"
+                "$_C_YELLOW" "$_C_RESET" "$name" "$_C_BOLD" "$var" "$_C_RESET" "$(_tildify "$val")" "$_C_DIM" "$_C_RESET"
             drift=$((drift + 1))
         fi
     done

@@ -246,15 +246,15 @@ EOF
                 _warn "$_job: can't tell (launchctl print shows no last exit code)"
             elif [ "$_code" != 0 ] && [ "$_code" != "(never exited)" ]; then
                 _skip "$_job: last exit $_code"
-                _item "read: tail $(_tilde "${_log:-?}")"
+                _item "read: tail $(_tildify "${_log:-?}")"
                 _issues=$((_issues + 1))
             elif [ -z "$_every" ] || [ -z "$_log" ]; then
                 _done "$_job (loaded, $_st)"
             elif [ -z "$_age" ]; then
-                _warn "$_job: can't tell (no log at $(_tilde "$_log"))"
+                _warn "$_job: can't tell (no log at $(_tildify "$_log"))"
             elif [ "$_age" -gt $((2 * _every)) ]; then
                 _skip "$_job: log last written $(_span "$_age") ago (runs every $(_span "$_every"))"
-                _item "read: launchctl print gui/\$UID/$_label; tail $(_tilde "$_log")"
+                _item "read: launchctl print gui/\$UID/$_label; tail $(_tildify "$_log")"
                 _issues=$((_issues + 1))
             else
                 _done "$_job ($_st, log $(_span "$_age") old, every $(_span "$_every"))"
@@ -269,12 +269,12 @@ EOF
         for _bk_kind in "anki backup-*.colpkg" "logbook logbook-[0-9]*.db"; do
             _dir="$_BACKUP_ROOT/${_bk_kind%% *}"
             if [ ! -d "$_dir" ]; then
-                _warn "${_bk_kind%% *}-backup: can't tell (no $(_tilde "$_dir"); Dropbox not synced?)"
+                _warn "${_bk_kind%% *}-backup: can't tell (no $(_tildify "$_dir"); Dropbox not synced?)"
                 continue
             fi
             _newest=$(find "$_dir" -maxdepth 1 -name "${_bk_kind#* }" -exec /usr/bin/stat -f %m {} + 2> /dev/null | sort -n | tail -1)
             if [ -z "$_newest" ]; then
-                _bkbad+=("${_bk_kind%% *}: no archive in $(_tilde "$_dir")")
+                _bkbad+=("${_bk_kind%% *}: no archive in $(_tildify "$_dir")")
                 continue
             fi
             _days=$((($(date +%s) - _newest) / 86400))

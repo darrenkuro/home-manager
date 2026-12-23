@@ -105,13 +105,13 @@ archive() {
         # %Xf prints hex with NO 0x prefix — force base-16 or it parses as decimal
         flags=$(stat -f "%Xf" "$folder" 2> /dev/null)
         [[ $((0x${flags:-0} & 0x8000)) -ne 0 ]] && continue # already hidden
-        _task "Hiding $(_tilde "$folder")"
+        _task "Hiding $(_tildify "$folder")"
         if $dry_run; then
             _item "would hide"
             hidden_count=$((hidden_count + 1))
         else
             chflags hidden "$folder" 2> /dev/null && {
-                _done "Hidden: $(_tilde "$folder")"
+                _done "Hidden: $(_tildify "$folder")"
                 hidden_count=$((hidden_count + 1))
             }
         fi
