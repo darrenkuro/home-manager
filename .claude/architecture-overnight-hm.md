@@ -1,6 +1,6 @@
 # Overnight 2026-12-22/23, hm lane (L4): functions, tests, doctor
 
-Status: active (steps 0–7 done 2026-12-23, see Run log; 8–19 not started)
+Status: done (steps 0–15, 2026-12-23, see Run log; 16–18 optional: skipped, not started; 19 waits on L9)
 
 Decisions come from `~/Documents/tasks/.claude/architecture-overnight-2026-12-22.md` § 3 (this lane),
 § 8 "Consumer" (step 19 only) and § "Subagent rules" (binding for every stage: read it first).
@@ -546,6 +546,18 @@ two known `archive.sh` SC2329 notes, cleared in step 6).
 - [x] step 5: `gloc` helper namespaced — `8b38722` (8 passed)
 - [x] step 6: `archive` helpers hoisted — `583454f` (9 passed, `check.sh` all green)
 - [x] step 7: `tidy` helpers hoisted — `cb88376` (13 passed; real-home `tidy --dry-run` output identical before and after)
+- [x] review fixes: R1+R5 `cf8e1e7`, R2 `0c72b86`, R3 `2b25466` (14 passed), R4 `96b6040` (mutations caught: a nested
+      helper, an absolute `/usr/bin/killall` in `tidy.sh`)
+- [x] step 8: `doctor` split per area — `4d23c29` (14 passed; output identical to before, no global created)
+- [x] step 9: ✗ via `_doctor_bad`, `doctor` returns 1 — `406112b` (15 passed)
+- [x] step 10: Linux subset — `b5b46d3` (17 passed; simulated ft/hetzner on the Mac only, no real Linux run). Also: a
+      failed unit no longer shows "no failed units" in the summary
+- [x] step 11: pending-reboot hint — `5913d4f` (18 passed; hetzner's reboot moved to ▲, this Mac now "all checks passed")
+- [x] step 12: hm drift — `74adc44` (21 passed; live: ● clean, ● applied, ▲ `c2783d6`; second run 2 s; scratch clone
+      with one alias changed → ✗ not applied)
+- [x] step 13: `doctor <host>` — `0b9e2ef` (23 passed; `doctor work` ran the iMac's old doctor)
+- [x] step 14: unused-command verdicts in `.claude/todo.md` — `d503446`
+- [x] step 15: close-out (todo, lessons, this log)
 
 ## Review: steps 0–7 (round 1)
 
