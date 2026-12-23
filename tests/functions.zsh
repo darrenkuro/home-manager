@@ -551,13 +551,20 @@ test_flags_callers() {
     done
     anki-backup() { print -r -- "anki $*"; }
     logbook-backup() { print -r -- "logbook $*"; }
+    ssh() { print -r -- "${@[6,-1]} <$(cat)>" >> "$SANDBOX/flags.ssh"; return 1; }
+    : > "$SANDBOX/flags.ssh"
     out=$(plain "$(backup -n)")
     has "$out" "anki --dry-run"
     has "$out" "logbook --dry-run"
+    eq "$(<$SANDBOX/flags.ssh)" "" "backup -n reports nothing"
     out=$(plain "$(backup)")
     has "$out" "anki"
     [[ $out == *--dry-run* ]] && { print "backup without -n passed --dry-run"; exit 1; }
-    return 0
+    eq "$(<$SANDBOX/flags.ssh)" "status-put mac backup ok 3024000 - <anki-backup ok, logbook-backup ok>" "backup reports"
+    : > "$SANDBOX/flags.ssh"
+    logbook-backup() { return 3; }
+    backup > /dev/null
+    eq "$(<$SANDBOX/flags.ssh)" "status-put mac backup fail 3024000 - <anki-backup ok, logbook-backup failed (exit 3)>" "backup reports a failure"
 }
 
 # ── backups ──────────────────────────────────────────────────────────────────

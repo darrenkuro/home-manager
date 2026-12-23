@@ -13,7 +13,8 @@ _check_preamble || return 0
 # hand, never discovered (an alias or an unrelated function named *-backup must
 # not run by accident). A part not defined on this machine (its INSTALL_TAG /
 # INSTALL_PROFILE gate skipped it) is skipped, not failed. Returns 1 if any part
-# failed. UI helpers come from functions/_ui.sh.
+# failed. A real run reports the summary to the Hetzner status store
+# (_status_put, stale after 35 days). UI helpers come from functions/_ui.sh.
 # ─────────────────────────────────────────────────────────────────────────────
 backup() {
     _help "$0" "$@" && return 0
@@ -39,6 +40,15 @@ backup() {
         fi
     done
     _header "Summary"
-    for arg in "${summary[@]}"; do printf '  %s\n' "$arg"; done
+    local msg=""
+    for arg in "${summary[@]}"; do
+        printf '  %s\n' "$arg"
+        msg="$msg, ${arg#* }"
+    done
+    if ! $dry_run; then
+        local level=ok
+        [ $failed -eq 0 ] || level=fail
+        _status_put backup "$level" 3024000 "${msg#, }"
+    fi
     return $failed
 }
