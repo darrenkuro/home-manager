@@ -61,6 +61,11 @@ _flags() {
     local -a _fl_specs=()
     shift
     while [ $# -gt 0 ] && [ "$1" != -- ]; do
+        # a misspelled name would leave the caller's variable false: -n would run for real
+        if ! eval "[ -n \"\${${1%%=*}+set}\" ]"; then
+            echo "_flags: ${1%%=*} is not declared by the caller" >&2
+            return 2
+        fi
         _fl_specs+=("$1")
         shift
     done

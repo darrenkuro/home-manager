@@ -511,6 +511,9 @@ test_flags() {
         eq "$?" 2 "'$arg' rejected"
         eq "$err" "usage: x [-a]" "'$arg' usage line"
     done
+    err=$(_flags "x" a=-a nope=-n -- -a 2>&1)
+    eq "$?" 2 "undeclared variable refused"
+    eq "$err" "_flags: nope is not declared by the caller" "undeclared variable message"
 }
 
 # The six callers of _flags keep their usage line and exit 2, before any side effect
