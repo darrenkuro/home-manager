@@ -45,6 +45,11 @@ _span() {
 _keep_latest() {
     local n=$1 old
     shift
+    # an empty or negative count would make tail list, and the loop delete, every file
+    if ! [ "$n" -ge 1 ] 2> /dev/null; then
+        echo "_keep_latest: the count must be 1 or more, got '$n'" >&2
+        return 2
+    fi
     [ $# -gt "$n" ] || return 0
     command ls -t -- "$@" | tail -n +$((n + 1)) | while IFS= read -r old; do
         /bin/rm -f -- "$old"

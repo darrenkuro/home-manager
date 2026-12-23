@@ -565,7 +565,12 @@ test_keep_latest() {
     eq "$(_keep_latest 2 "$d"/*)" "" "two files, n=2"
     eq "$(_keep_latest 2 "$d/c 3")" "" "one file"
     cd "$d" || exit 1
-    eq "$(_keep_latest 0)" "" "no file (ls would list the cwd)"
+    eq "$(_keep_latest 1)" "" "no file (ls would list the cwd)"
+    local bad
+    for bad in "" 0 -1 x; do
+        _keep_latest "$bad" "$d"/* 2> /dev/null
+        eq "$?" 2 "count '$bad' refused"
+    done
     eq "$(print -r -- "$d"/*(:t))" "c 3 d 4" "nothing deleted after"
 }
 
