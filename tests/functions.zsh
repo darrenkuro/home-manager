@@ -303,8 +303,8 @@ test_archive() {
 # tidy deletes for real, so its tests run only in a sealed sandbox: a fresh
 # HOME under the hm-tests dir, PATH = one dir of links to these harmless tools,
 # and every command that could reach outside HOME a stub function. Anything
-# else is then "not found", never the real thing (without the xcrun stub, tidy
-# would delete the real simulator caches).
+# else called by name is then "not found", never the real thing (without the
+# xcrun stub, tidy would delete the real simulator caches).
 tidy_tools=(awk sed grep du cut tail head tr wc readlink ls find cat mkdir sort stat date)
 tidy_stubs=(brew xcrun pnpm colima docker nix-collect-garbage diskutil lsof)
 
@@ -318,6 +318,10 @@ tidy_guard() {
     for t in $tidy_stubs; do
         [[ $(whence -w $t) == "$t: function" ]] || { print "guard: $t is not a stub"; exit 99; }
     done
+    # the seal covers PATH lookups only: tidy.sh may name no absolute path but these
+    local -a abs=(${(u)${(f)"$(grep -oE '(^|[[:space:]])/[a-z]+/[A-Za-z0-9/._-]+' "$ROOT/functions/tidy.sh")"}//[[:space:]]/})
+    abs=(${abs:#(/bin/rm|/dev/null|/nix/store)})
+    ((${#abs})) && { print "guard: tidy.sh names ${abs[*]}"; exit 99; }
 }
 
 # tidy_sandbox <name>: fresh HOME, sealed PATH, stubs, tidy loaded, guard passed.
