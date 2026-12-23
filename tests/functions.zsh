@@ -30,6 +30,15 @@ load() {
     source "$HM/scripts/source.sh"
 }
 
+# load_one <file>: source one functions/ file (plus the two shared helpers)
+# as a Mac personal machine, without stubbing any tool
+load_one() {
+    HM=$ROOT HM_TAG=MAC HM_PROFILE=PERSONAL HM_NAME=MAC
+    source "$HM/functions/_preamble.sh"
+    source "$HM/functions/_ui.sh"
+    source "$HM/functions/$1"
+}
+
 # plain <text>: <text> without ANSI escapes and carriage returns
 plain() {
     setopt localoptions extendedglob
@@ -244,6 +253,34 @@ test_gloc_leak() {
     git() { :; } # back to the stub the snapshot saw
     after=$(snapshot)
     unchanged "$before" "$after" "functions and parameters after gloc"
+}
+
+# archive in a sandbox HOME, Spotlight stubbed to report two scratch folders
+test_archive() {
+    mac_only
+    load_one archive.sh
+    mkdir -p "$HOME/_archive" "$HOME/x/_trash"
+    mdfind() { print -rl -- "$HOME/_archive" "$HOME/x/_trash"; }
+    mdutil() { :; }
+    hidden() { (($(printf '%d' "0x$(stat -f %Xf "$1")") & 0x8000)); }
+    local out before after
+    out=$(plain "$(archive --dry-run 2>&1)")
+    has "$out" "~/_archive"
+    has "$out" "~/x/_trash"
+    hidden "$HOME/_archive" && { print "dry run hid ~/_archive"; exit 1; }
+    hidden "$HOME/x/_trash" && { print "dry run hid ~/x/_trash"; exit 1; }
+    before=$(snapshot)
+    setopt warn_create_global
+    archive > "$SANDBOX/archive.out" 2> "$SANDBOX/archive.err"
+    unsetopt warn_create_global
+    after=$(snapshot)
+    unchanged "$before" "$after" "functions and parameters after archive"
+    eq "$(<$SANDBOX/archive.err)" "" "archive stderr (warn_create_global)"
+    hidden "$HOME/_archive" || { print "~/_archive not hidden"; exit 1; }
+    hidden "$HOME/x/_trash" || { print "~/x/_trash not hidden"; exit 1; }
+    has "$(plain "$(archive 2>&1)")" "No new folders to hide"
+    archive --bogus 2> /dev/null
+    eq "$?" 2 "archive --bogus"
 }
 
 # ── Runner ───────────────────────────────────────────────────────────────────

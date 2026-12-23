@@ -2,6 +2,61 @@ INSTALL_TAG=(MAC)
 REQUIRED_TOOLS=()
 _check_preamble || return 0
 
+# Helpers for `archive`, top level so a run leaves nothing behind. They read
+# `hide_patterns` and `deep`, locals of `archive`, through zsh's dynamic scope.
+
+# ── Scanner A: Spotlight index lookup (instant, whole $HOME, any depth) ──
+_archive_scan_mdfind() {
+    local q="" p
+    for p in "${hide_patterns[@]}"; do
+        q+="${q:+ || }kMDItemFSName == \"$p\""
+    done
+    mdfind -onlyin "$HOME" "$q" 2> /dev/null
+}
+
+# ── Scanner B: fd traversal over the old roots+depths ────────────────────
+# root:maxdepth — depth counts from that root. The macOS Dropbox path
+# (~/Library/CloudStorage/Dropbox) already eats 3 levels from $HOME, so it
+# gets its own deeper root while $HOME stays shallow.
+# fd skips hidden (dot) dirs by default; --no-ignore because _archive dirs
+# are often gitignored and must still be found.
+_archive_scan_fd() {
+    local spec root depth re
+    re=$(IFS='|' && printf '^(%s)$' "${hide_patterns[*]}")
+    for spec in "$HOME:3" "$HOME/Library/CloudStorage/Dropbox:6" "$HOME/Documents/dev:5"; do
+        root="${spec%:*}" depth="${spec##*:}"
+        [[ -d "$root" ]] || continue
+        fd --no-ignore -t d -d "$depth" \
+            --exclude node_modules --exclude '__*' --exclude venv \
+            --exclude target --exclude build --exclude dist \
+            --exclude Caches --exclude Library \
+            "$re" "$root" 2> /dev/null
+    done
+}
+
+# ── Candidate selection: which scanner to trust, and what to filter out ──
+# Emits one absolute folder path per line on stdout.
+#
+# Policy: Spotlight unless it's unusable (mdfind missing, indexing disabled)
+# or --deep forces a real traversal; --deep without fd is an error (the
+# whole point was a non-index scan). Both scanners get the same heavy-tree
+# path filter — redundant for fd (its --exclude already prunes) but one
+# grep on ~20 lines buys a single place where the guarantee lives.
+_archive_scan_candidates() {
+    local scan=_archive_scan_mdfind
+    if $deep || ! command -v mdfind > /dev/null || mdutil -s / 2> /dev/null | grep -qi disabled; then
+        if command -v fd > /dev/null; then
+            scan=_archive_scan_fd
+        elif $deep; then
+            printf 'archive: --deep needs fd (not installed)\n' >&2
+            return 1
+        else
+            printf 'archive: fd not installed — trying Spotlight anyway\n' >&2
+        fi
+    fi
+    $scan | grep -vE '/(node_modules|__[^/]*|venv|target|build|dist|Caches)/'
+}
+
 # ─────────────────────────────────────────────────────────────────────────────
 # archive — Finder-hide personal scratch/stage folders (_archive _backup
 # _processing _trash), split out of `tidy`. NOTE: chflags hidden is a FINDER-ONLY hide —
@@ -42,58 +97,6 @@ archive() {
     # catches _-prefixed SOURCE dirs like Jekyll's _posts/_sass or __pycache__.
     local hide_patterns=(_archive _backup _processing _trash)
 
-    # ── Scanner A: Spotlight index lookup (instant, whole $HOME, any depth) ──
-    _scan_mdfind() {
-        local q="" p
-        for p in "${hide_patterns[@]}"; do
-            q+="${q:+ || }kMDItemFSName == \"$p\""
-        done
-        mdfind -onlyin "$HOME" "$q" 2> /dev/null
-    }
-
-    # ── Scanner B: fd traversal over the old roots+depths ────────────────────
-    # root:maxdepth — depth counts from that root. The macOS Dropbox path
-    # (~/Library/CloudStorage/Dropbox) already eats 3 levels from $HOME, so it
-    # gets its own deeper root while $HOME stays shallow.
-    # fd skips hidden (dot) dirs by default; --no-ignore because _archive dirs
-    # are often gitignored and must still be found.
-    _scan_fd() {
-        local spec root depth re
-        re=$(IFS='|' && printf '^(%s)$' "${hide_patterns[*]}")
-        for spec in "$HOME:3" "$HOME/Library/CloudStorage/Dropbox:6" "$HOME/Documents/dev:5"; do
-            root="${spec%:*}" depth="${spec##*:}"
-            [[ -d "$root" ]] || continue
-            fd --no-ignore -t d -d "$depth" \
-                --exclude node_modules --exclude '__*' --exclude venv \
-                --exclude target --exclude build --exclude dist \
-                --exclude Caches --exclude Library \
-                "$re" "$root" 2> /dev/null
-        done
-    }
-
-    # ── Candidate selection: which scanner to trust, and what to filter out ──
-    # Emits one absolute folder path per line on stdout.
-    #
-    # Policy: Spotlight unless it's unusable (mdfind missing, indexing disabled)
-    # or --deep forces a real traversal; --deep without fd is an error (the
-    # whole point was a non-index scan). Both scanners get the same heavy-tree
-    # path filter — redundant for fd (its --exclude already prunes) but one
-    # grep on ~20 lines buys a single place where the guarantee lives.
-    _scan_candidates() {
-        local scan=_scan_mdfind
-        if $deep || ! command -v mdfind > /dev/null || mdutil -s / 2> /dev/null | grep -qi disabled; then
-            if command -v fd > /dev/null; then
-                scan=_scan_fd
-            elif $deep; then
-                printf 'archive: --deep needs fd (not installed)\n' >&2
-                return 1
-            else
-                printf 'archive: fd not installed — trying Spotlight anyway\n' >&2
-            fi
-        fi
-        $scan | grep -vE '/(node_modules|__[^/]*|venv|target|build|dist|Caches)/'
-    }
-
     _header "Hiding special folders"
 
     local -A seen # dedupe (fd roots can overlap: ~/Documents/dev is under $HOME)
@@ -115,7 +118,7 @@ archive() {
                 hidden_count=$((hidden_count + 1))
             }
         fi
-    done < <(_scan_candidates)
+    done < <(_archive_scan_candidates)
 
     local verb=Hidden
     $dry_run && verb="Would hide"
