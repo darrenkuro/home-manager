@@ -84,7 +84,8 @@ Configs are managed two ways depending on whether the target app needs write acc
 │   └── services/<name>/   # Self-contained services: darwin.nix
 │                          #   (+ spec.nix, <Name>.app BTM stub when needed)
 ├── functions/             # Shell functions sourced at init (each has tag/dep guard)
-├── scripts/               # Shell init chain + activation scripts + btm-patch-nix.sh
+├── scripts/               # Shell init chain + activation scripts + btm-patch-nix.sh + check.sh (commit gate)
+├── tests/                 # functions.zsh: plain zsh tests for functions/*.sh
 ├── configs/               # Raw config files (starship, tmux, vscode, claude, …)
 ├── docs/manual-setup.md   # What still needs a human after the first switch
 └── travel.sh              # Portable kit for machines without Nix (see above)
