@@ -554,3 +554,90 @@ two known `archive.sh` SC2329 notes, cleared in step 6).
   6. [x] `archive` helpers hoisted — `583454f` (9 passed, `check.sh` all green)
 -
   7. [x] `tidy` helpers hoisted — `cb88376` (13 passed; real-home `tidy --dry-run` output identical before and after)
+
+## Review: steps 0–7 (round 1)
+
+Reviewed `94a4c33..c9fb873` on 2026-12-23. Verdict: nothing blocking; 5 steps PASS, 3 PASS with low findings
+(R1–R4), plus one nit on the Run log (R5). No high or medium finding.
+
+Checked by running, not by reading the log:
+
+- `scripts/check.sh` all green (21 s; `--fast` 2 s; from another directory; `--bogus` exits 2).
+  `zsh -f tests/functions.zsh`: 13 passed, 0 failed, 0 skipped; no `hm-tests.*` / `hm-check.*` left in `$TMPDIR`.
+- The six drvPaths at `c9fb873` equal the ones evaluated at `3f5298f` (own eval of both revs): no file nix reads
+  changed.
+- `tidy.sh` before and after `cb88376`, with the seven names rewritten and indentation stripped, differ only in
+  comments: a pure move. Same for `archive.sh` (`583454f`). No old helper name is left in the repo.
+- Mutation runs on a staged copy, each caught by the test meant for it: `_tilde` defined again (no_shadow,
+  helper_names), a nested function and a global in `archive` (archive), a global in `tidy` (tidy_leak),
+  `_tidy_in_use` always false (tidy_dry_run), the `/nix/store` refusal broken (tidy_real_run), the gloc helper
+  renamed (helper_names, gloc_repo_url), a `_span` boundary moved (span).
+- New interactive shell: `_tilde` is zsh's autoload function, `_tildify` comes from `_ui.sh`; none of our 57
+  functions has a namesake in the interactive `$fpath` (10 dirs) either.
+- The tidy sandbox is airtight for today's `tidy.sh`: every `/bin/rm` argument sits under `$HOME`, the one path
+  outside it (`/Library/Developer/CoreSimulator/Caches/dyld`) is behind the `xcrun` stub, and no env var feeds a
+  delete.
+- Commits: house format, no body or trailer, author darrenkuro, one step each, `origin/main` level.
+  `functions/git-init.sh` fails `dprint check` at line 36, as it did at `3f5298f` (not this lane's line).
+
+Not checked: the test file on Linux (ft, Hetzner). Read through, nothing at the top level of `functions/*.sh` runs
+a command, so the four `load` cases should behave the same there.
+
+Per step:
+
+- **Step 0** (`94a4c33`): PASS.
+- **Step 1** (`92df76d`): PASS.
+- **Step 2** (`da32096`): PASS, one nit. `pull`, `run`, `git-init` and the `doctor` quoting behave as before; the
+  three rc-wide and four inline disables are justified.
+  - **R1** (nit) `travel.sh:28`: the reason says the parent is "/tmp or ~", but for the installed kit it is
+    `~/.local/share`. Fix, comment only:
+    `# shellcheck disable=SC2174  # only the last dir needs 700: its parents (/tmp, ~/.local/share) keep the default mode`
+- **Step 3** (`6600574`): PASS, one low finding. Steps 3–5 were committed with the gate red on the two
+  `archive.sh` SC2329 notes; the plan allowed it and the log says so.
+  - **R2** (low) `scripts/check.sh:73-74`: `git status --porcelain` shows a new directory as one `?? dir/` line,
+    so an untracked `.nix` file inside a new directory (a new `modules/services/<name>/`) gets no warning. Fix:
+    `git status --porcelain -uall` in both calls.
+- **Step 4** (`717974f`): PASS. 15 places renamed, comment at the definition, test renamed, no-shadow test added.
+- **Step 5** (`8b38722`): PASS.
+- **Step 6** (`583454f`): PASS. shellcheck 0.11.0 no longer reports SC2329, so no disable was needed.
+- **Step 7** (`cb88376`): PASS, two low findings.
+  - **R3** (low) `CLAUDE.md:70` says `tests/functions.zsh` enforces "never defined inside a command", but only
+    the names are checked everywhere; a nested definition is caught for `gloc`, `archive` and `tidy` alone (their
+    leak tests). One in `doctor` or `upgrade` would pass. Fix: add this test after `test_helper_names`
+    (`tests/functions.zsh:230`); tried: passes on `c9fb873`, fails on a copy with a nested helper and on the old
+    `tidy.sh`.
+
+    ```zsh
+    # No function is defined inside another: every definition in functions/*.sh starts in column 0
+    test_no_nested_functions() {
+        setopt localoptions extendedglob
+        local f line
+        local -a bad
+        for f in "$ROOT"/functions/*.sh; do
+            for line in "${(@f)$(<$f)}"; do
+                [[ $line == [[:space:]]##(function[[:space:]]##|)[A-Za-z_][A-Za-z0-9_-]#[[:space:]]#\(\)[[:space:]]#\{* ]] &&
+                    bad+=("${f:t}: ${line##[[:space:]]##}")
+            done
+        done
+        eq "${(F)bad}" "" "functions defined inside a function"
+    }
+    ```
+  - **R4** (low) `tests/functions.zsh:289-309`: the comment says anything unstubbed is "not found, never the real
+    thing". That holds for PATH lookups only: a command called by absolute path runs for real, and
+    `scripts/check.sh` runs `tidy` on every commit. Safe today (only `/bin/rm`); a later `tidy` edit that adds
+    one would run before anyone reviews it. Fix: say "by name" in the comment and add to `tidy_guard`, after the
+    stub loop (`tests/functions.zsh:306`); tried: leaves nothing on today's file.
+
+    ```zsh
+    # the seal covers PATH lookups only: tidy.sh may name no absolute path but these
+    local -a abs=(${(u)${(f)"$(grep -oE '(^|[[:space:]])/[a-z]+/[A-Za-z0-9/._-]+' "$ROOT/functions/tidy.sh")"}//[[:space:]]/})
+    abs=(${abs:#(/bin/rm|/dev/null|/nix/store)})
+    ((${#abs})) && { print "guard: tidy.sh names ${abs[*]}"; exit 99; }
+    ```
+- **Run log** (`c9fb873`):
+  - **R5** (nit) lines 541–556: `- 0. [x] …` was reflowed by dprint into an empty bullet holding a numbered list.
+    Fix: write each entry as `- [x] step 0: …` (a task-list item, stable under dprint).
+
+BLOCKED: none. PENDING DELETIONS (reviewer's, all in the session scratchpad): `mut-tilde`, `mut-archnest`,
+`mut-archglobal`, `mut-tidyglobal`, `mut-tidyinuse`, `mut-tidynix`, `mut-glocname`, `mut-spanb`, `tidy.old`,
+`tidy.new`, `o.s`, `n.s`, `drv.txt`, `git-init.base.sh`, `nested.zsh`.
