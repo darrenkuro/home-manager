@@ -51,7 +51,7 @@ _keep_latest() {
         return 2
     fi
     [ $# -gt "$n" ] || return 0
-    command ls -t -- "$@" | tail -n +$((n + 1)) | while IFS= read -r old; do
+    command ls -td -- "$@" | tail -n +$((n + 1)) | while IFS= read -r old; do
         /bin/rm -f -- "$old"
         echo "pruned : ${old##*/}"
     done
