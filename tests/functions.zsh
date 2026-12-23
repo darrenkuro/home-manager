@@ -573,6 +573,15 @@ test_doctor_hm_repo() {
     has "$out" "n=0"
 }
 
+# A failed fetch never reads as plain "up to date"
+test_doctor_hm_repo_offline() {
+    jq() { :; }
+    load_one doctor.sh
+    hm_repo hmo
+    mv "$SANDBOX/hmo/origin.git" "$SANDBOX/hmo/gone.git"
+    has "$(hm_doc _doctor_hm_repo $SANDBOX/hmo/repo)" "● hm repo (clean, pushed, up to date as of the last fetch)"
+}
+
 # nix stub: outPath per attr from $SANDBOX/nix.<home|darwin>, each call logged
 hm_nix() {
     nix() {

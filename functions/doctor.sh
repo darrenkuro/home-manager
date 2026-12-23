@@ -111,7 +111,7 @@ _doctor_hm_repo() {
     _ahead=$(git -C "$_hm" rev-list --count '@{upstream}..HEAD' 2> /dev/null)
     _behind=$(git -C "$_hm" rev-list --count 'HEAD..@{upstream}' 2> /dev/null)
     if [ "$_tracked$_untracked$_ahead$_behind" = 0000 ]; then
-        _done "hm repo (clean, pushed, up to date)"
+        _done "hm repo (clean, pushed, up to date${_stale:+ as of the last fetch})"
         return 0
     fi
     [ "$_tracked" -gt 0 ] && _what="$_what, $_tracked uncommitted"
