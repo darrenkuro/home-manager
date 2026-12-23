@@ -922,3 +922,21 @@ BLOCKED: none. PENDING DELETIONS (reviewer's, all in the session scratchpad
 `tests`, `.shellcheckrc`; `fix/`, `newtests-old/`, `mut/` with 36 mutated copies, `w/`, `home/`; the scripts
 `helpall.zsh`, `help1.zsh`, `grep1.sh`, `drv.sh`, `mut.sh`, `mut2.sh`, `exp_flags.zsh`, `exp_keep.zsh`,
 `exp_help.zsh`, `live.zsh`; `check.out`, `drv.base`, `drv.head`, `review-16-18.md`).
+
+### Fix log (round 1, 2026-12-23)
+
+All four findings applied in the order asked, one commit each, each pushed to `origin/main`: R14 `e966170`, R12
+`1f5ef0f`, R11 `6d90f11`, R13 `e1dbf18`. Each hunk is the reviewer's snippet with the indentation of
+`rv3/fix/`; after R13 `functions/`, `tests/` and `scripts/` equal that tree.
+
+- Each was first applied to a staged copy and run under `zsh -f`: `tests/functions.zsh` 31 passed, and
+  `scripts/check.sh --fast` green there. Then in the repo: `zsh -n` and `dprint check` on the changed files,
+  `scripts/check.sh` all green (shellcheck, 31 passed, 0 failed, 0 skipped, nix eval of all six configs).
+- The six drvPaths equal the ones evaluated at `d7b779f` (HEAD before the first fix) after every fix.
+- Mutations, each caught: R14, `dry=--dry-run,-n` in `logbook-backup.sh` (flags_callers, backup_prune) and a
+  direct `_flags` call with a misspelled name (status 2, message); R12, the new test against the unfixed `_ui.sh`
+  ("count '' refused": got 0); R11, a blank line above `pull() {` and `work`'s header deleted ("no comment right
+  above its definition"), and `ccr.sh` without its new usage line ("the help text never names ccr").
+- R13, seen while testing: with `-d` a directory among the arguments is no longer listed into, and a bare file of
+  the inner name in the cwd stays, but `rm -f` refuses the directory ("is a directory") and the loop still prints
+  "pruned : <dir>". Harmless (no glob matches a directory); left as is.
