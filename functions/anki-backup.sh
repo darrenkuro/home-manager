@@ -43,10 +43,7 @@ anki-backup() {
     mkdir -p "$dst"
     cp -p "$newest" "$dst/" || return 1
     # keep the latest 2 copies in Dropbox (retention D2 of the setup cleanup)
-    command ls -t "$dst"/backup-*.colpkg 2>/dev/null | tail -n +3 | while IFS= read -r old; do
-        /bin/rm -f "$old"
-        echo "pruned : ${old##*/}"
-    done
+    _keep_latest 2 "$dst"/backup-*.colpkg
     if [ -z "$(command ls -A "$src/collection.media" 2> /dev/null)" ]; then
         echo "anki-backup: $src/collection.media is empty; refusing to mirror deletions" >&2
         return 1

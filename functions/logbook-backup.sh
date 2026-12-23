@@ -57,14 +57,8 @@ logbook-backup() {
         tar -czf "$dst/.logbook-files-$day.tgz.partial" -C "$src" "${dirs[@]}" || return 1
         mv -f "$dst/.logbook-files-$day.tgz.partial" "$dst/logbook-files-$day.tgz"
     fi
-    # keep the latest 2 of each kind (retention D2 of the setup cleanup); /bin/rm, as rm is aliased to trash
-    local old
-    {
-        command ls -t "$dst"/logbook-[0-9]*.db 2>/dev/null | tail -n +3
-        [ ${#dirs[@]} -gt 0 ] && command ls -t "$dst"/logbook-files-*.tgz 2>/dev/null | tail -n +3
-    } | while IFS= read -r old; do
-        /bin/rm -f "$old"
-        echo "pruned : ${old##*/}"
-    done
+    # keep the latest 2 of each kind (retention D2 of the setup cleanup)
+    _keep_latest 2 "$dst"/logbook-[0-9]*.db
+    [ ${#dirs[@]} -gt 0 ] && _keep_latest 2 "$dst"/logbook-files-*.tgz
     echo "done   : $(du -h "$dst/logbook-$day.db" | cut -f1) db$([ ${#dirs[@]} -gt 0 ] && echo ", $(du -h "$dst/logbook-files-$day.tgz" | cut -f1) files")"
 }

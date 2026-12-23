@@ -39,6 +39,19 @@ _span() {
     fi
 }
 
+# _keep_latest <n> <file>…: delete all but the <n> newest files (by mtime) with
+# /bin/rm (rm is aliased to trash), printing "pruned : <name>" for each. Fewer
+# than <n>+1 files, none included, deletes nothing.
+_keep_latest() {
+    local n=$1 old
+    shift
+    [ $# -gt "$n" ] || return 0
+    command ls -t -- "$@" | tail -n +$((n + 1)) | while IFS= read -r old; do
+        /bin/rm -f -- "$old"
+        echo "pruned : ${old##*/}"
+    done
+}
+
 # _help <command> "$@": print <command>'s header comment and return 0 when the first
 # argument is -h or --help, else return 1. Every public command starts with
 #   _help "$0" "$@" && return 0

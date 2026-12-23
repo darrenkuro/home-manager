@@ -284,7 +284,7 @@ test_helper_names() {
     local -a before=(${(k)functions})
     load MAC PERSONAL MAC > /dev/null 2>&1
     local -a ours=(${${(k)functions}:|before})
-    local -a shared=(_check_preamble _header _task _done _fail _skip _warn _item _tildify _span _help)
+    local -a shared=(_check_preamble _header _task _done _fail _skip _warn _item _tildify _span _help _keep_latest)
     local -A words
     local fn bad=()
     for fn in ${ours:#_*}; do words[${fn%%-*}]=1; done
@@ -492,6 +492,67 @@ test_tidy_leak() {
     unchanged "$before" "$after" "functions and parameters after tidy"
     [[ $(<$SANDBOX/tidy.err) == *"created globally"* ]] && { cat "$SANDBOX/tidy.err"; exit 1; }
     return 0
+}
+
+# ── backups ──────────────────────────────────────────────────────────────────
+
+# _keep_latest keeps the <n> newest by mtime; with too few files, or none, it deletes nothing
+test_keep_latest() {
+    source "$ROOT/functions/_ui.sh"
+    local d=$SANDBOX/keep out
+    mkdir -p "$d"
+    touch -t 202601010000 "$d/a 1"
+    touch -t 202601020000 "$d/b 2"
+    touch -t 202601040000 "$d/c 3" # newest, though not last by name
+    touch -t 202601030000 "$d/d 4"
+    out=$(_keep_latest 2 "$d"/*)
+    eq "$out" $'pruned : b 2\npruned : a 1' "pruned lines, oldest last"
+    eq "$(print -r -- "$d"/*(:t))" "c 3 d 4" "the two newest stay"
+    eq "$(_keep_latest 2 "$d"/*)" "" "two files, n=2"
+    eq "$(_keep_latest 2 "$d/c 3")" "" "one file"
+    cd "$d" || exit 1
+    eq "$(_keep_latest 0)" "" "no file (ls would list the cwd)"
+    eq "$(print -r -- "$d"/*(:t))" "c 3 d 4" "nothing deleted after"
+}
+
+# anki-backup and logbook-backup prune for real inside the sandbox: 2 of each kind stay
+test_backup_prune() {
+    mac_only
+    load_one anki-backup.sh
+    load_one logbook-backup.sh
+    ((${+functions[anki-backup]} && ${+functions[logbook-backup]})) || exit 77 # rsync, sqlite3 or tar missing
+    [[ $_BACKUP_ROOT == "$SANDBOX"/* && $_ANKI_PROFILE == "$SANDBOX"/* ]] || { print "guard: $_BACKUP_ROOT"; exit 99; }
+    local dst=$_BACKUP_ROOT/anki out
+    mkdir -p "$_ANKI_PROFILE/backups" "$_ANKI_PROFILE/collection.media" "$dst"
+    print m > "$_ANKI_PROFILE/collection.media/m.mp3"
+    print new > "$_ANKI_PROFILE/backups/backup-2026-01-05.colpkg"
+    touch -t 202601050000 "$_ANKI_PROFILE/backups/backup-2026-01-05.colpkg" # cp -p keeps it
+    local day
+    for day in 01 02 03; do
+        print old > "$dst/backup-2026-01-$day.colpkg"
+        touch -t 2026010${day#0}0000 "$dst/backup-2026-01-$day.colpkg"
+    done
+    out=$(anki-backup --dry-run)
+    eq "$(print -r -- "$dst"/*.colpkg(:t))" "backup-2026-01-01.colpkg backup-2026-01-02.colpkg backup-2026-01-03.colpkg" "anki dry run keeps all"
+    out=$(anki-backup) || { print -r -- "$out"; exit 1; }
+    has "$out" "pruned : backup-2026-01-02.colpkg"
+    has "$out" "pruned : backup-2026-01-01.colpkg"
+    eq "$(print -r -- "$dst"/*.colpkg(:t))" "backup-2026-01-03.colpkg backup-2026-01-05.colpkg" "anki keeps 2"
+
+    local src=$SANDBOX/logbook-data ldst=$_BACKUP_ROOT/logbook
+    mkdir -p "$src/files" "$ldst"
+    sqlite3 "$src/logbook.db" 'create table t (x); insert into t values (1);'
+    print f > "$src/files/f"
+    for day in 01 02 03; do
+        print old > "$ldst/logbook-2020-01-$day.db"
+        print old > "$ldst/logbook-files-2020-01-$day.tgz"
+        touch -t 2020010${day#0}0000 "$ldst/logbook-2020-01-$day.db" "$ldst/logbook-files-2020-01-$day.tgz"
+    done
+    out=$(LOGBOOK_DATA=$src logbook-backup) || { print -r -- "$out"; exit 1; }
+    has "$out" "pruned : logbook-2020-01-02.db"
+    has "$out" "pruned : logbook-files-2020-01-01.tgz"
+    local today=$(date +%F)
+    eq "$(print -r -- "$ldst"/logbook-*(:t))" "logbook-2020-01-03.db logbook-$today.db logbook-files-2020-01-03.tgz logbook-files-$today.tgz" "logbook keeps 2 of each"
 }
 
 # ── doctor ───────────────────────────────────────────────────────────────────
