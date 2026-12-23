@@ -11,6 +11,17 @@ Defaults and park dates for the open items: `.claude/architecture-phase10-2026-1
 - [ ] The MacBook's `~/.ssh/id_rsa` has no passphrase and the agent holds no key — needs Darren: add a passphrase or move to a new ed25519 key; and the hub's plan to vault a copy of the SSH key contradicts `docs/manual-setup.md` "one per machine, never copied": pick one and reword the other (2026-12-21)
 - [ ] Global keyboard shortcuts declared 2026-12-21 (`98f3ba9`, `3ad93fe`; MacBook only, exactly as they were) — needs Darren: `re` on the MacBook (no change expected: the dry run matched all 36 ids). Open decision: the work iMac's shortcuts differ a lot (61 off, Notification Center on, Center / Return on other keys, no 98 / 176 / 244–247, extra 248–251 / 256, 257–258 on): leave them undeclared, declare the iMac's own as they are, or give it the MacBook's (2026-12-21)
 - [ ] Manual pass by Darren, to learn it (not for agents): read the shell-function framework end to end — `functions/_preamble.sh` and `functions/_ui.sh` (shared setup and display helpers), how a `functions/*.sh` file becomes a shell command, and one or two real functions using them (`doctor.sh`, `pull.sh`); note what is unclear here (2026-12-21)
+- [ ] Unused commands — needs Darren: verdicts (report only, nothing changed; 2026-12-23). Callers: word-grep of this repo,
+      claude-config, the deployed skills (42admin included) and the Alfred prefs; use: MacBook zsh history since 2026-01-29
+      (the iMac's is out of reach). Park = `INSTALL_TAG=()` (disabled is not deleted).
+
+  | Command           | Callers                                                     | Use                               | Instead                                  | Verdict                                             |
+  | ----------------- | ----------------------------------------------------------- | --------------------------------- | ---------------------------------------- | --------------------------------------------------- |
+  | `git-init` (`gi`) | only the `gi` alias (`modules/apps/git.nix`)                | `git-init` 0, `gi` 8 (2026-09-28) | `/scaffold` (the full project init)      | keep: in use through `gi`                           |
+  | `gloc`            | none                                                        | 0                                 | `gcl` + `tokei`                          | park: never used, two commands do the same          |
+  | `sync-local`      | none (a comment in `dropbox-sync.swift`)                    | 0                                 | none for iCloud; `dbx-*` are Dropbox     | park with `sync-cloud` (one file, `icloud-sync.sh`) |
+  | `sync-cloud`      | none (same comment)                                         | 0                                 | as above                                 | park: iCloud only, never used                       |
+  | `pull`            | `docs/git-auth.md` (`pull <repo>`); `travel.sh` has its own | 3 (2026-02-02, 42 projects)       | `gcl` + `cd`; `travel.sh pull` elsewhere | keep: one line, documented, used for 42 clones      |
 
 ---
 
@@ -19,4 +30,3 @@ Defaults and park dates for the open items: `.claude/architecture-phase10-2026-1
 Decided 2026-11-27 (`.claude/_archive/architecture-anki-setup.md`): Anki stays out of hm except two shell functions, `anki-backup` (run by
 hand) and `anki-restore`. The 2026-06-18 copy-in-place add-on draft is superseded (hm `programs.anki` and nixpkgs add-ons
 lock the Add-ons dialog and fight Anki's updater; note types live in logbook/anki/models, pushed by `logbook sync anki --models`).
-
