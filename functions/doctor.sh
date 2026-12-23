@@ -379,7 +379,8 @@ _doctor_server() {
 }
 
 # The read-only POSIX script a server runs for its health: one fact per line, "?" marks a
-# part it couldn't read
+# part it couldn't read. "flag <line>" passes on each non-ok check of the status store
+# (dev/server-infra scripts/status); no status-get installed there: no flag lines.
 _doctor_server_probe() {
     cat << 'EOF'
 echo ok
@@ -394,12 +395,15 @@ if [ -e /var/run/reboot-required ]; then
     echo reboot
     sort -u /var/run/reboot-required.pkgs 2> /dev/null | head -3 | sed 's/^/rpkg /'
 fi
+s=$(command -v status-get 2> /dev/null) || s=$HOME/.local/bin/status-get
+if [ -x "$s" ]; then timeout 10 "$s" --flags 2> /dev/null | sed 's/^/flag /'; fi
 EOF
 }
 
 # _doctor_server_report <label> <probe output>: the health lines for one server
 _doctor_server_report() {
     local _label=$1 _hz=$2 _line _hzbad=() _hzok="" _hzunread=() _disk="" _ctrs="" _units="" _reboot="" _rpkgs=""
+    local _hzflags=() _hzflagfail=""
     if ! printf '%s\n' "$_hz" | grep -qx ok; then
         _warn "$_label health: can't tell (the probe gave no answer)"
         return
@@ -414,6 +418,10 @@ _doctor_server_report() {
             disk\ *) _disk=${_line#disk } ;;
             reboot) _reboot=pending ;;
             rpkg\ *) _rpkgs="$_rpkgs, ${_line#rpkg }" ;;
+            flag\ *)
+                _hzflags+=("${_line#flag }")
+                [ "${_line#flag warn }" != "$_line" ] || _hzflagfail=yes
+                ;;
         esac
     done <<< "$_hz"
     [[ " ${_hzunread[*]} " == *" systemd "* ]] || [ -n "$_units" ] || _hzok="$_hzok, no failed units"
@@ -432,6 +440,13 @@ _doctor_server_report() {
             "fixes go through dev/server-infra (.claude/todo.md)"
     fi
     [ ${#_hzunread[@]} -gt 0 ] && _warn "$_label health: can't tell ${_hzunread[*]} (no answer from the probe)"
+    # the status store's own checks, as status-get wrote them: ✗ if any fails, ▲ if all only warn
+    if [ -n "$_hzflagfail" ]; then
+        _doctor_bad "$_label status: ${#_hzflags[@]} check(s) not ok" "${_hzflags[@]}"
+    elif [ ${#_hzflags[@]} -gt 0 ]; then
+        _warn "$_label status: ${#_hzflags[@]} check(s) not ok"
+        for _line in "${_hzflags[@]}"; do _item "$_line"; done
+    fi
     if [ -n "$_reboot" ]; then
         _warn "$_label: reboot pending${_rpkgs:+ (${_rpkgs#, })}"
         _item "pick a window, then run: dev/server-infra/scripts/hetzner-reboot.sh"

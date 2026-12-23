@@ -5,6 +5,8 @@ anytime to verify the checkable items. It runs on every machine, with fewer chec
 WakaTime, a pending reboot; hetzner: SSH key and its own health). Workflow: new manual step discovered → add it
 here → add a `doctor` check if verifiable → automate it if possible and move it up.
 `doctor` marks each line ● ok, ✗ a problem (counted; it then returns 1) or ▲ can't tell or a hint (not counted).
+The hetzner part also lists each non-ok check of the server's status store (`status-get --flags`, dev/server-infra
+`scripts/status/`): ✗ when one fails, ▲ when all only warn; nothing until it is installed there.
 
 ## Status legend
 

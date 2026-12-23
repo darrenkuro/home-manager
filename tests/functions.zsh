@@ -754,6 +754,36 @@ test_doctor_server_report() {
     has "$out" "n=0"
     out=$(server_report '')
     eq "$out" $'  ▲ hz health: can\'t tell (the probe gave no answer)\nn=0' "no ok line"
+    local base=$'ok\nctrs 2\ndisk 32'
+    out=$(server_report "$base"$'\nflag fail hetzner.disk: 91% used\nflag warn mac.backup: stale: no report for 36d (last: ok x)')
+    has "$out" "✗ hz status: 2 check(s) not ok"
+    has "$out" $'    → fail hetzner.disk: 91% used\n    → warn mac.backup: stale: no report for 36d (last: ok x)'
+    has "$out" "n=1"
+    out=$(server_report "$base"$'\nflag warn mac.mac-activity: biome: PULL NOW')
+    has "$out" $'  ▲ hz status: 1 check(s) not ok\n    → warn mac.mac-activity: biome: PULL NOW'
+    has "$out" "n=0"
+    out=$(server_report "$base"$'\nflag fail status: no checks in /home/deploy/status')
+    has "$out" "✗ hz status: 1 check(s) not ok"
+    has "$out" "n=1"
+}
+
+# The probe passes on status-get --flags, found on PATH or in ~/.local/bin; none installed: no flag line
+test_doctor_server_probe_flags() {
+    jq() { :; }
+    load_one doctor.sh
+    ((${+commands[timeout]})) || exit 77 # the probe's timeout (coreutils), always on the server
+    local bin=$SANDBOX/probe-bin out
+    mkdir -p "$bin" "$HOME/.local/bin"
+    [[ -z $(PATH=$bin:$PATH command -v status-get) ]] || exit 77 # this machine has a real one
+    out=$(_doctor_server_probe | PATH=$bin:$PATH sh -s 2> /dev/null)
+    eq "${(F)${(@M)${(@f)out}:#flag *}}" "" "no status-get: no flag line"
+    print '#!/bin/sh\n[ "$1" = --flags ] && printf "warn a.b: one\\nfail c.d: two\\n"' > "$bin/status-get"
+    chmod +x "$bin/status-get"
+    out=$(_doctor_server_probe | PATH=$bin:$PATH sh -s 2> /dev/null)
+    eq "${(F)${(@M)${(@f)out}:#flag *}}" $'flag warn a.b: one\nflag fail c.d: two' "status-get on PATH"
+    command mv "$bin/status-get" "$HOME/.local/bin/status-get"
+    out=$(_doctor_server_probe | PATH=$bin:$PATH sh -s 2> /dev/null)
+    eq "${(F)${(@M)${(@f)out}:#flag *}}" $'flag warn a.b: one\nflag fail c.d: two' "status-get in ~/.local/bin only"
 }
 
 test_doctor_reboot() {
