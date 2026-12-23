@@ -3,6 +3,7 @@
 Per-machine state that hm cannot (yet) fully manage. Run `doctor` (functions/doctor.sh)
 anytime to verify the checkable items. Workflow: new manual step discovered → add it
 here → add a `doctor` check if verifiable → automate it if possible and move it up.
+`doctor` marks each line ● ok, ✗ a problem (counted; it then returns 1) or ▲ can't tell or a hint (not counted).
 
 ## Status legend
 

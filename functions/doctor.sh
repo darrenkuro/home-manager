@@ -6,6 +6,8 @@ _check_preamble || return 0
 # Companion checklist: docs/manual-setup.md (add new items there first,
 # then a check here, then automate where possible).
 #
+# ● ok   ✗ a problem, counted (doctor returns 1)   ▲ can't tell, or a hint; not counted
+#
 # One function per area below; each adds to doctor's local _issues (dynamic scope).
 doctor() {
     local _issues=0
@@ -30,8 +32,18 @@ doctor() {
     if [ "$_issues" -eq 0 ]; then
         _done "all checks passed"
     else
-        _skip "$_issues issue(s) need attention"
+        _fail "$_issues issue(s) need attention"
+        return 1
     fi
+}
+
+# _doctor_bad <message> [fix line]…: one counted problem (✗) and how to fix it
+_doctor_bad() {
+    _fail "$1"
+    shift
+    local _fix
+    for _fix in "$@"; do _item "$_fix"; done
+    _issues=$((_issues + 1))
 }
 
 # --- Window tiling shortcuts (managed by modules/system/symbolic-hotkeys.nix)
@@ -52,9 +64,7 @@ _doctor_shortcuts() {
     if [ -z "$_bad" ]; then
         _done "window tiling shortcuts (Fill + Halves)"
     else
-        _skip "window tiling shortcuts (ids:$_bad)"
-        _item "fix: git -C \$HM pull && re"
-        _issues=$((_issues + 1))
+        _doctor_bad "window tiling shortcuts (ids:$_bad)" "fix: git -C \$HM pull && re"
     fi
 }
 
@@ -63,9 +73,7 @@ _doctor_alfred() {
     if [ -n "$(find "$HOME/Library/Application Support/Alfred" -maxdepth 1 -name 'powerpack.*.dat' 2> /dev/null | head -1)" ]; then
         _done "Alfred Powerpack license"
     else
-        _skip "Alfred Powerpack license"
-        _item "Alfred → Powerpack tab → enter license (in password manager)"
-        _issues=$((_issues + 1))
+        _doctor_bad "Alfred Powerpack license" "Alfred → Powerpack tab → enter license (in password manager)"
     fi
 
     # --- Alfred: prefs folder = the private alfred-workflows git repo (modules/apps/alfred.nix)
@@ -73,18 +81,12 @@ _doctor_alfred() {
     local _alfred_prefs
     _alfred_prefs=$(jq -r '.current // empty' "$HOME/Library/Application Support/Alfred/prefs.json" 2> /dev/null)
     if [ ! -d "$_alfred_dir/.git" ]; then
-        _skip "Alfred prefs repo missing"
-        _item "run: re (activation clones it; quit Alfred first if it is running)"
-        _issues=$((_issues + 1))
+        _doctor_bad "Alfred prefs repo missing" "run: re (activation clones it; quit Alfred first if it is running)"
     elif [ "$_alfred_prefs" != "$_alfred_dir" ]; then
-        _skip "Alfred prefs folder (${_alfred_prefs:-unset})"
-        _item "quit Alfred, run: re (activation points prefs.json at ~/.config/alfred)"
-        _issues=$((_issues + 1))
+        _doctor_bad "Alfred prefs folder (${_alfred_prefs:-unset})" "quit Alfred, run: re (activation points prefs.json at ~/.config/alfred)"
     elif [ -n "$(git -C "$_alfred_dir" status --porcelain 2> /dev/null | head -1)" ] ||
         [ -n "$(git -C "$_alfred_dir" log --oneline '@{upstream}..' 2> /dev/null | head -1)" ]; then
-        _skip "Alfred prefs repo has unsynced changes"
-        _item "run: tsync (commits, pulls and pushes it on both Macs)"
-        _issues=$((_issues + 1))
+        _doctor_bad "Alfred prefs repo has unsynced changes" "run: tsync (commits, pulls and pushes it on both Macs)"
     else
         _done "Alfred prefs repo (git-synced, clean)"
     fi
@@ -93,15 +95,11 @@ _doctor_alfred() {
 # --- Claude Code: installed + logged in (creds live in the keychain)
 _doctor_claude() {
     if ! command -v claude > /dev/null 2>&1; then
-        _skip "Claude Code binary"
-        _item "fix: re (activation installs it)"
-        _issues=$((_issues + 1))
+        _doctor_bad "Claude Code binary" "fix: re (activation installs it)"
     elif security dump-keychain 2> /dev/null | grep -q "Claude Code-credentials"; then
         _done "Claude Code installed + logged in"
     else
-        _skip "Claude Code login"
-        _item "run: claude → /login"
-        _issues=$((_issues + 1))
+        _doctor_bad "Claude Code login" "run: claude → /login"
     fi
 }
 
@@ -112,22 +110,18 @@ _doctor_gh() {
     _gh=$(gh auth status --json hosts --jq \
         '.hosts["github.com"][]? | "\(.login) \(.active) \(.state)"' 2> /dev/null)
     if [ -z "$_gh" ]; then
-        _skip "gh: no github.com login (or the keychain is locked over SSH)"
-        _item "run: gh auth login -h github.com -p https -w   (pedago42tirana first, darrenkuro last)"
-        _issues=$((_issues + 1))
+        _doctor_bad "gh: no github.com login (or the keychain is locked over SSH)" \
+            "run: gh auth login -h github.com -p https -w   (pedago42tirana first, darrenkuro last)"
     else
         local _acct _bad=""
         for _acct in darrenkuro pedago42tirana; do
             printf '%s\n' "$_gh" | grep -q "^$_acct [a-z]* success$" || _bad="$_bad $_acct"
         done
         if [ -n "$_bad" ]; then
-            _skip "gh: not logged in:$_bad"
-            _item "run: gh auth login -h github.com -p https -w   (then gh auth switch -u darrenkuro if it changed the active account)"
-            _issues=$((_issues + 1))
+            _doctor_bad "gh: not logged in:$_bad" \
+                "run: gh auth login -h github.com -p https -w   (then gh auth switch -u darrenkuro if it changed the active account)"
         elif ! printf '%s\n' "$_gh" | grep -q '^darrenkuro true '; then
-            _skip "gh: active account is not darrenkuro"
-            _item "run: gh auth switch -u darrenkuro"
-            _issues=$((_issues + 1))
+            _doctor_bad "gh: active account is not darrenkuro" "run: gh auth switch -u darrenkuro"
         else
             _done "gh: darrenkuro active, pedago42tirana logged in (git fetch only)"
         fi
@@ -149,42 +143,36 @@ _doctor_key() {
     if [ -f "$_key" ]; then
         _done "ssh key present (${_key/#$HOME/~})"
     else
-        _skip "ssh key (${_key/#$HOME/~} missing)"
-        _item "run: ssh-keygen -t ed25519 -f ${_key%.pub} (README) — or fix sshKey for this machine in flake.nix"
-        _issues=$((_issues + 1))
+        _doctor_bad "ssh key (${_key/#$HOME/~} missing)" \
+            "run: ssh-keygen -t ed25519 -f ${_key%.pub} (README) — or fix sshKey for this machine in flake.nix"
     fi
     if ssh -o BatchMode=yes -o ConnectTimeout=5 -T git@github.com 2>&1 | grep -q "successfully authenticated"; then
         _done "GitHub SSH auth"
     else
-        _skip "GitHub SSH auth"
-        _item "GitHub → Settings → SSH and GPG keys → New SSH key → Authentication Key (pbcopy < $_key)"
-        _issues=$((_issues + 1))
+        _doctor_bad "GitHub SSH auth" "GitHub → Settings → SSH and GPG keys → New SSH key → Authentication Key (pbcopy < $_key)"
     fi
     # Signing-key registration is what makes commits show "Verified". The per-user
     # list is public, so the gh token needs no extra scope.
     if gh api users/darrenkuro/ssh_signing_keys --jq '.[].key' 2> /dev/null | grep -qF "$(cut -d' ' -f1,2 "$_key" 2> /dev/null)"; then
         _done "GitHub signing key registered"
     else
-        _skip "GitHub signing key registration"
-        _item "GitHub → Settings → SSH and GPG keys → New SSH key → Signing Key (pbcopy < $_key)"
-        _issues=$((_issues + 1))
+        _doctor_bad "GitHub signing key registration" "GitHub → Settings → SSH and GPG keys → New SSH key → Signing Key (pbcopy < $_key)"
     fi
 }
 
 # An explicit remote pushurl skips the work-org push block (git.nix pushInsteadOf): flag any
 _doctor_pushurl() {
-    local _pushurls _f
+    local _pushurls _f _fixes=()
     _pushurls=$(find "$HOME/Documents" "$HOME/.config" -name node_modules -prune -o -name .git -type d -prune \
         -exec sh -c 'for d; do printf "%s/config\n" "$d"; done' sh {} + 2> /dev/null |
         tr '\n' '\0' | xargs -0 grep -lE '^[[:space:]]*pushurl[[:space:]]*=.*github\.com[:/](42pedago|42learners)/' 2> /dev/null)
     if [ -z "$_pushurls" ]; then
         _done "no push URL to a work org"
     else
-        _skip "push URL to a work org (skips the push block)"
         while read -r _f; do
-            _item "${_f%/.git/config}: git config --unset-all remote.<name>.pushurl"
+            _fixes+=("${_f%/.git/config}: git config --unset-all remote.<name>.pushurl")
         done <<< "$_pushurls"
-        _issues=$((_issues + 1))
+        _doctor_bad "push URL to a work org (skips the push block)" "${_fixes[@]}"
     fi
 }
 
@@ -206,9 +194,7 @@ df -P / 2> /dev/null | awk 'NR == 2 { sub("%", "", $5); print "disk", $5 }'
 EOF
     )
     if ! printf '%s\n' "$_hz" | grep -qx ok; then
-        _skip "hetzner ssh (deploy)"
-        _item "append $_key to deploy's ~/.ssh/authorized_keys on hetzner (from an already-authorized machine)"
-        _issues=$((_issues + 1))
+        _doctor_bad "hetzner ssh (deploy)" "append $_key to deploy's ~/.ssh/authorized_keys on hetzner (from an already-authorized machine)"
     else
         _done "hetzner ssh (deploy)"
         local _line _hzbad=() _hzok="" _hzunread=() _disk="" _ctrs=""
@@ -235,10 +221,8 @@ EOF
         if [ ${#_hzbad[@]} -eq 0 ]; then
             [ -n "$_hzok" ] && _done "hetzner health (${_hzok#, })"
         else
-            _skip "hetzner health${_hzok:+ (${_hzok#, })}"
-            for _line in "${_hzbad[@]}"; do _item "$_line"; done
-            _item "fixes go through dev/server-infra (.claude/todo.md)"
-            _issues=$((_issues + 1))
+            _doctor_bad "hetzner health${_hzok:+ (${_hzok#, })}" "${_hzbad[@]}" \
+                "fixes go through dev/server-infra (.claude/todo.md)"
         fi
         [ ${#_hzunread[@]} -gt 0 ] && _warn "hetzner health: can't tell ${_hzunread[*]} (no answer over ssh)"
     fi
@@ -251,9 +235,7 @@ _doctor_disk() {
     if [ -z "$_free" ]; then
         _warn "disk: can't tell (df gave nothing for the Data volume)"
     elif [ "${_free%% *}" -lt 10 ]; then
-        _skip "disk: ${_free#* } GB free (${_free%% *}%)"
-        _item "run: clean, or see the disk task (~/Documents/tasks/2026-12-disk)"
-        _issues=$((_issues + 1))
+        _doctor_bad "disk: ${_free#* } GB free (${_free%% *}%)" "run: clean, or see the disk task (~/Documents/tasks/2026-12-disk)"
     else
         _done "disk: ${_free#* } GB free (${_free%% *}%)"
     fi
@@ -275,9 +257,7 @@ _doctor_jobs() {
         _label=${_label%.plist}
         _job="job ${_label#com.darrenkuro.}"
         if ! _out=$(launchctl print "gui/$UID/$_label" 2> /dev/null); then
-            _skip "$_job: not loaded"
-            _item "run: launchctl bootstrap gui/\$UID ~/Library/LaunchAgents/$_label.plist"
-            _issues=$((_issues + 1))
+            _doctor_bad "$_job: not loaded" "run: launchctl bootstrap gui/\$UID ~/Library/LaunchAgents/$_label.plist"
             continue
         fi
         _code=$(printf '%s\n' "$_out" | sed -n 's/^[[:space:]]*last exit code = //p' | head -1)
@@ -293,17 +273,14 @@ _doctor_jobs() {
         if [ -z "$_code" ]; then
             _warn "$_job: can't tell (launchctl print shows no last exit code)"
         elif [ "$_code" != 0 ] && [ "$_code" != "(never exited)" ]; then
-            _skip "$_job: last exit $_code"
-            _item "read: tail $(_tildify "${_log:-?}")"
-            _issues=$((_issues + 1))
+            _doctor_bad "$_job: last exit $_code" "read: tail $(_tildify "${_log:-?}")"
         elif [ -z "$_every" ] || [ -z "$_log" ]; then
             _done "$_job (loaded, $_st)"
         elif [ -z "$_age" ]; then
             _warn "$_job: can't tell (no log at $(_tildify "$_log"))"
         elif [ "$_age" -gt $((2 * _every)) ]; then
-            _skip "$_job: log last written $(_span "$_age") ago (runs every $(_span "$_every"))"
-            _item "read: launchctl print gui/\$UID/$_label; tail $(_tildify "$_log")"
-            _issues=$((_issues + 1))
+            _doctor_bad "$_job: log last written $(_span "$_age") ago (runs every $(_span "$_every"))" \
+                "read: launchctl print gui/\$UID/$_label; tail $(_tildify "$_log")"
         else
             _done "$_job ($_st, log $(_span "$_age") old, every $(_span "$_every"))"
         fi
@@ -313,7 +290,7 @@ _doctor_jobs() {
 # --- Backups run by hand (monthly reminder): flag the newest archive past 35 days.
 # anki-backup copies with cp -p, so its mtime is when Anki wrote the backup.
 _doctor_backups() {
-    local _bk_kind _dir _newest _days _bk="" _bkbad=()
+    local _bk_kind _dir _newest _days _bk="" _bkbad=() _fixes=()
     for _bk_kind in "anki backup-*.colpkg" "logbook logbook-[0-9]*.db"; do
         _dir="$_BACKUP_ROOT/${_bk_kind%% *}"
         if [ ! -d "$_dir" ]; then
@@ -333,9 +310,8 @@ _doctor_backups() {
         fi
     done
     if [ ${#_bkbad[@]} -gt 0 ]; then
-        _skip "backups older than 35 days"
-        for _bk_kind in "${_bkbad[@]}"; do _item "$_bk_kind → run: ${_bk_kind%%:*}-backup"; done
-        _issues=$((_issues + 1))
+        for _bk_kind in "${_bkbad[@]}"; do _fixes+=("$_bk_kind → run: ${_bk_kind%%:*}-backup"); done
+        _doctor_bad "backups older than 35 days" "${_fixes[@]}"
     elif [ -n "$_bk" ]; then
         _done "backups (newest: ${_bk#, } old)"
     fi
@@ -346,9 +322,7 @@ _doctor_wakatime() {
     if grep -q "^api_key" "${WAKATIME_HOME:-$HOME/.local/state/wakatime}/.wakatime.cfg" 2> /dev/null; then
         _done "WakaTime API key"
     else
-        _skip "WakaTime API key"
-        _item "printf '[settings]\\napi_key = <key>\\n' > \$WAKATIME_HOME/.wakatime.cfg — key at wakatime.com/api-key"
-        _issues=$((_issues + 1))
+        _doctor_bad "WakaTime API key" "printf '[settings]\\napi_key = <key>\\n' > \$WAKATIME_HOME/.wakatime.cfg — key at wakatime.com/api-key"
     fi
 }
 
@@ -362,9 +336,7 @@ _doctor_touchid() {
     elif [ "$_n" -gt 0 ]; then
         _done "Touch ID ($_n fingerprint(s))"
     else
-        _skip "Touch ID: no fingerprint enrolled"
-        _item "System Settings → Touch ID & Password → Add Fingerprint (Secure Enclave, never syncs)"
-        _issues=$((_issues + 1))
+        _doctor_bad "Touch ID: no fingerprint enrolled" "System Settings → Touch ID & Password → Add Fingerprint (Secure Enclave, never syncs)"
     fi
 }
 
@@ -374,9 +346,7 @@ _doctor_apps() {
     if [ -d /Applications/Slack.app ]; then
         _n=$(jq -r '.workspaces | length' "$_slack" 2> /dev/null)
         if [ ! -f "$_slack" ] || [ "$_n" = 0 ]; then
-            _skip "Slack: not signed in"
-            _item "open Slack and sign in to each workspace"
-            _issues=$((_issues + 1))
+            _doctor_bad "Slack: not signed in" "open Slack and sign in to each workspace"
         elif [ -z "$_n" ]; then
             _warn "Slack: can't tell (root-state.json layout changed)"
         else
@@ -389,13 +359,9 @@ _doctor_apps() {
         if [ -z "$_n" ] && [ -f "$HOME/.dropbox/info.json" ]; then
             _warn "Dropbox: can't tell (info.json layout changed)"
         elif [ "${_n:-0}" = 0 ]; then
-            _skip "Dropbox: not linked"
-            _item "open Dropbox and sign in"
-            _issues=$((_issues + 1))
+            _doctor_bad "Dropbox: not linked" "open Dropbox and sign in"
         elif ! pgrep -xq Dropbox; then
-            _skip "Dropbox: linked but not running"
-            _item "open -a Dropbox"
-            _issues=$((_issues + 1))
+            _doctor_bad "Dropbox: linked but not running" "open -a Dropbox"
         else
             _done "Dropbox linked and running"
         fi
@@ -417,9 +383,8 @@ _doctor_apps() {
         if [ -z "$_off" ]; then
             _done "Brave Sync (every profile but personal, Sync everything)"
         else
-            _skip "Brave Sync off in profile(s):$_off"
-            _item "in that profile: brave://settings/braveSync/setup → join the chain, turn on Sync everything"
-            _issues=$((_issues + 1))
+            _doctor_bad "Brave Sync off in profile(s):$_off" \
+                "in that profile: brave://settings/braveSync/setup → join the chain, turn on Sync everything"
         fi
     fi
 }

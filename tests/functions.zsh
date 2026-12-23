@@ -427,6 +427,21 @@ test_tidy_leak() {
     return 0
 }
 
+# ── doctor ───────────────────────────────────────────────────────────────────
+
+test_doctor_bad() {
+    jq() { :; } # the one REQUIRED_TOOLS name
+    load_one doctor.sh
+    local _issues=4 out
+    out=$(plain "$(_doctor_bad "thing broke" "fix: a" "fix: b"; print "n=$_issues")")
+    eq "$out" "  ✗ thing broke
+    → fix: a
+    → fix: b
+n=5" "_doctor_bad output and count"
+    _doctor_bad "x" > /dev/null
+    eq "$_issues" 5 "_issues after one call"
+}
+
 # ── Runner ───────────────────────────────────────────────────────────────────
 
 _tests() { # test names in file order
