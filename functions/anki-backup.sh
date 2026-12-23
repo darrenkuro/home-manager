@@ -21,14 +21,15 @@ _check_preamble || return 0
 # ─────────────────────────────────────────────────────────────────────────────
 anki-backup() {
     _help "$0" "$@" && return 0
-    local dry_run=false rc newest
+    local dry_run=false rc
+    local -a kept
     _flags "anki-backup [--dry-run]" dry_run=--dry-run,-n -- "$@" || return
     _anki_backup "$dry_run"
     rc=$?
     $dry_run && return "$rc"
     if [ "$rc" -eq 0 ]; then
-        newest=$(command ls -t "$_BACKUP_ROOT/anki"/backup-*.colpkg | head -1)
-        _status_put anki-backup ok 3024000 "${newest##*/}"
+        kept=("$_BACKUP_ROOT/anki"/backup-*.colpkg(N.om)) # newest first
+        _status_put anki-backup ok 3024000 "${${kept[1]-}##*/}"
     else
         _status_put anki-backup fail 3024000 "exit $rc"
     fi
@@ -40,8 +41,9 @@ _anki_backup() {
     local dry_run=$1
     local src="$_ANKI_PROFILE"
     local dst="$_BACKUP_ROOT/anki"
-    local newest
-    newest=$(command ls -t "$src"/backups/backup-*.colpkg(N) 2>/dev/null | head -1)
+    local newest found=("$src"/backups/backup-*.colpkg(N))
+    # never ls -t with no file: it would list the cwd and pick a file from there
+    [ ${#found[@]} -gt 0 ] && newest=$(command ls -t -- "${found[@]}" | head -1)
     if [ -z "$newest" ]; then
         echo "anki-backup: no backups/*.colpkg in $src" >&2
         return 1

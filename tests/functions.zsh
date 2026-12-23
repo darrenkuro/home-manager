@@ -650,6 +650,26 @@ test_backup_prune() {
     eq "$(print -r -- "$ldst"/logbook-*(:t))" "logbook-2020-01-03.db logbook-$today.db logbook-files-2020-01-03.tgz logbook-files-$today.tgz" "logbook keeps 2 of each"
 }
 
+# With no Anki backup anywhere, neither command picks a file from the cwd
+test_anki_no_backup() {
+    mac_only
+    load_one anki-backup.sh
+    load_one anki-restore.sh
+    ((${+functions[anki-backup]} && ${+functions[anki-restore]})) || exit 77
+    _ANKI_PROFILE=$SANDBOX/no-backup/profile _BACKUP_ROOT=$SANDBOX/no-backup/root # test_backup_prune made some
+    mkdir -p "$SANDBOX/cwd" "$_ANKI_PROFILE/collection.media" && cd "$SANDBOX/cwd" || exit 1
+    print x > stray.colpkg
+    print m > "$_ANKI_PROFILE/collection.media/m.mp3"
+    local err
+    err=$(anki-backup 2>&1 > /dev/null)
+    eq "$?" 1 "anki-backup status"
+    has "$err" "no backups/*.colpkg"
+    eq "$(print -r -- "$_BACKUP_ROOT"/anki/*(N:t))" "" "nothing copied"
+    err=$(anki-restore 2>&1 > /dev/null)
+    eq "$?" 1 "anki-restore status"
+    has "$err" "no backup found"
+}
+
 # ── doctor ───────────────────────────────────────────────────────────────────
 
 test_doctor_bad() {

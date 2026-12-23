@@ -36,7 +36,9 @@ anki-restore() {
     stamp=$(date +%Y-%m-%d-%H%M)
     local safety="$_BACKUP_ROOT/anki-prerestore-$stamp"
     if [ -z "$file" ]; then
-        file=$(command ls -t "$mirror"/backup-*.colpkg(N) "$profile"/backups/backup-*.colpkg(N) 2>/dev/null | head -1)
+        # never ls -t with no file: it would list the cwd and pick a file from there
+        local -a found=("$mirror"/backup-*.colpkg(N) "$profile"/backups/backup-*.colpkg(N))
+        [ ${#found[@]} -gt 0 ] && file=$(command ls -t -- "${found[@]}" | head -1)
     fi
     if [ ! -f "$file" ]; then
         echo "anki-restore: no backup found ($file)" >&2
