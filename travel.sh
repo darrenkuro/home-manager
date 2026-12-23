@@ -25,11 +25,13 @@ else
     _DK_DIR="/tmp/dktravel-$(id -u)"
     _DK_BIN=$_DK_DIR/bin
 fi
+# shellcheck disable=SC2174  # only the last dir needs 700: its parent is /tmp or ~
 mkdir -p -m 700 "$_DK_DIR" && mkdir -p "$_DK_BIN"
 # The session cache is a predictable /tmp path: refuse one another user made,
 # or they choose what runs first on PATH
 if [ ! -O "$_DK_DIR" ]; then
     echo "travel.sh: $_DK_DIR is not owned by you; refusing to use it" >&2
+    # shellcheck disable=SC2317  # exit is reached when the file is run, not sourced
     return 1 2> /dev/null || exit 1
 fi
 

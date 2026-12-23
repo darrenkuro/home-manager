@@ -12,7 +12,8 @@ git-init() {
 
     mkdir -p "$dir"
     cd "$dir" || return 1
-    local repo_name="$(basename "$(pwd)")"
+    local repo_name
+    repo_name="$(basename "$(pwd)")"
 
     if gh repo view "darrenkuro/$repo_name" > /dev/null 2>&1; then
         echo "🚫 Repository darrenkuro/$repo_name already exists on GitHub."

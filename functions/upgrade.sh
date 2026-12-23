@@ -109,6 +109,7 @@ upgrade() {
         fi
     fi
 
+    # shellcheck disable=SC2016  # the backticks are display text
     printf '\n%b✓%b %bUpgrade complete%b %b— run `tidy` to reclaim old kegs%b\n\n' \
         "$_C_GREEN" "$_C_RESET" "$_C_BOLD" "$_C_RESET" "$_C_DIM" "$_C_RESET"
 

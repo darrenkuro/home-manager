@@ -24,6 +24,7 @@ typeset -g _BACKUP_ROOT="$HOME/Library/CloudStorage/Dropbox/_backup/claude" \
     _ANKI_PROFILE="$HOME/Library/Application Support/Anki2/Darren Kuro"
 
 # tilde-abbreviate a path for display
+# shellcheck disable=SC2088  # the ~ is display text, never expanded
 _tilde() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
 
 # seconds as a short span: 42m, 5h, 3d

@@ -5,7 +5,7 @@ _check_preamble || return 0
 
 run() {
     if [ $# -eq 0 ]; then
-        cc -Wall -Wextra -Werror -x c <(grep -hv "////" *.c) || return
+        cc -Wall -Wextra -Werror -x c <(grep -hv "////" ./*.c) || return
     else
         cc -Wall -Wextra -Werror -x c <(grep -v "////" "$1") || return
     fi

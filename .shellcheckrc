@@ -1,0 +1,6 @@
+# functions/*.sh are sourced into zsh, but the bash parser covers what they use
+shell=bash
+# INSTALL_TAG, INSTALL_PROFILE and REQUIRED_TOOLS look unused: _check_preamble reads them
+disable=SC2034
+# sourced paths are runtime values ($HM, $HOME), not files shellcheck can follow
+disable=SC1090,SC1091
