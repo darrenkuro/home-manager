@@ -152,7 +152,6 @@ _doctor_hm_applied() {
         _darwin=$(_doctor_hm_eval "$_hm" "$_m" "darwinConfigurations.$_m.config.home-manager.users.$USER.home.activationPackage.outPath") &&
         [ "$_darwin" = "$_applied" ]; then
         _done "hm applied (applied by sure)"
-        return 0
     else
         [ -L "$_link" ] || _link=$_profile
         _since=$(_doctor_mtime "$_link")

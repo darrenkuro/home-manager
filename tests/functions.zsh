@@ -653,6 +653,28 @@ test_doctor_hm_system() {
     has "$out" "n=0"
 }
 
+# After a sure, a commit that only touches the system half still gets its hint
+test_doctor_hm_sure_hint() {
+    mac_only
+    jq() { :; }
+    load_one doctor.sh
+    hm_repo hmh
+    /bin/rm -f $SANDBOX/nix.fail # left behind by test_doctor_hm_applied
+    hm_nix
+    local r=$SANDBOX/hmh/repo link=$SANDBOX/hmh/current-home sys=$SANDBOX/hmh/system out
+    ln -s /nix/store/ddd-home $link
+    ln -s system-1-link $sys
+    touch -h -t 202001010000 $sys
+    print -n /nix/store/hhh-home > $SANDBOX/nix.home
+    print -n /nix/store/ddd-home > $SANDBOX/nix.darwin
+    print d > $r/darwin.nix && g -C $r add darwin.nix && g -C $r commit -qm "add a cask"
+    HM_NAME=MAC
+    out=$(hm_doc _doctor_hm_applied $r $link /nonexistent $sys)
+    has "$out" "● hm applied (applied by sure)"
+    has "$out" "▲ 1 commit(s) since the last sure (2020-01-01) touch the system half"
+    has "$out" "n=0"
+}
+
 # Over ssh with the keychain locked, the three keychain-backed checks can't tell (▲)
 test_doctor_locked() {
     jq() { :; }
