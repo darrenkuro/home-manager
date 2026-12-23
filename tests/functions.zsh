@@ -142,7 +142,7 @@ test_help() {
         out=$(
             stub_tools
             load ${=machine} > /dev/null 2>&1
-            local c flag text first
+            local c flag text first line above
             for c in $(required_tools); do unfunction $c 2> /dev/null; done
             PATH=$SANDBOX/empty-bin
             for c in ${=load_want[$machine]}; do
@@ -152,7 +152,16 @@ test_help() {
                     text=$($c $flag 2> "$SANDBOX/help.err") || { print -r -- "$c $flag: exit $?"; exit 1; }
                     [[ -s $SANDBOX/help.err ]] && { print -r -- "$c $flag: stderr: $(<$SANDBOX/help.err)"; exit 1; }
                     [[ -n $text && $text != *"no header comment"* ]] || { print -r -- "$c $flag: no help text"; exit 1; }
+                    [[ $text == *$c* ]] || { print -r -- "$c $flag: the help text never names $c"; exit 1; }
                 done
+                # only these answer with their file's first block; anywhere else that block is a helper's
+                above=""
+                for line in "${(@f)$(<${functions_source[$c]})}"; do
+                    [[ $line == "$c() {"* ]] && break
+                    above=$line
+                done
+                [[ $above == \#* || $c == (tsync|dbx-status|dbx-cloud|dbx-local) ]] ||
+                    { print -r -- "$c: no comment right above its definition"; exit 1; }
             done
         ) || { print -r -- "$machine: $out"; exit 1; }
     done

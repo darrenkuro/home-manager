@@ -2,6 +2,7 @@ INSTALL_TAG=(MAC)
 REQUIRED_TOOLS=(claude)
 _check_preamble || return 0
 
+# ccr <session-id> [claude args…]
 # Resume a Claude Code session from any directory by its full session ID.
 #
 # `claude --resume <id>` finds a session from any dir but runs it in the
