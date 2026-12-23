@@ -77,3 +77,9 @@ When undoing a temporary tweak (e.g. a sed-uncommented toggle), stage the file's
 - 2026-12-21, testing mistake: while testing the work-org push block (`git.nix` `pushInsteadOf` → `readonly://`), an edge case (a remote with an explicit `pushurl`, which `pushInsteadOf` does not rewrite) was run against the real `42pedago/Reloaded_Piscine-Program` and created branch `zz-never` there as pedago42tirana (same commit as `main`, no content). Deleted with one `git push --delete` on Darren's go. Rule: test a block that guards a real remote only against an address that cannot exist (`https://example.invalid/42pedago/x.git` or a local bare repo under the same path prefix), never against the real org.
 - 2026-12-23: `_task` leaves its line open; `_done`, `_fail` and `_skip` clear it with `\r\033[K`, `_warn` does not, so a ▲ printed after a `_task` lands on the task's line. Clear the line first (`_doctor_cant` in `doctor.sh`).
 - 2026-12-23: in a test, `out=$(_doctor_part)` runs the part in a subshell, so its `_issues` increment is lost and the count reads 0. Redirect the part's output into a file and read it back, then check `_issues` in the same shell.
+- 2026-12-23: zsh loses stdout for the rest of the shell when a shell function that ends a pipeline returns 128 or more
+  under a redirection (`printf x | f > /dev/null 2>&1` with `f() { …; return 255; }`): every later `print` vanishes,
+  so a failing test shows no message. Test stubs standing in for `ssh` return 1, not 255.
+- 2026-12-23: `command ls -t <glob>(N) | head -1` with no match runs `ls -t` with no argument, which lists the cwd:
+  `anki-backup` and `anki-restore` would pick any file there (fixed `89dacdb`). Collect the glob into an array
+  and call `ls` only when it is non-empty. Tests share one sandbox: a test that needs "no backups" sets its own dirs.

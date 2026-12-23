@@ -1,6 +1,6 @@
 # Overnight 2026-12-22/23, hm lane (L4): functions, tests, doctor
 
-Status: done (steps 0–15, 2026-12-23, see Run log; 16–18 optional: done, each one revertible commit awaiting Darren's veto; 19 waits on L9)
+Status: done (steps 0–15, 2026-12-23, see Run log; 16–18 optional: done, each one revertible commit awaiting Darren's veto; 19 and the server-infra § A6 callers done 2026-12-23)
 
 Decisions come from `~/Documents/tasks/.claude/architecture-overnight-2026-12-22.md` § 3 (this lane),
 § 8 "Consumer" (step 19 only) and § "Subagent rules" (binding for every stage: read it first).
@@ -566,6 +566,16 @@ two known `archive.sh` SC2329 notes, cleared in step 6).
       `anki-backup --dry-run` / `logbook-backup -n` only)
 - [x] step 18: `_flags` — `773b5f2` (31 passed; every caller shorter; usage lines unchanged; real `archive -n` and
       `tidy -n --ds-store` output identical before and after; `upgrade` now rejects extra arguments)
+- [x] step 19 + server-infra § A6 callers (2026-12-23; every gate `scripts/check.sh` all green, six drvPaths equal to
+      the `a634995` baseline; each pushed). `_status_put` in `_ui.sh` — `075ded2` (32 passed); `anki-backup` wrapper —
+      `318d6db` (pushed with `backup_prune` failing when run from the repo root: the pre-existing bug below); fix
+      `anki-backup`/`anki-restore` picking a file from the cwd when no backup exists — `89dacdb` (33 passed);
+      `logbook-backup` wrapper — `758915a`; `backup` summary — `bcb8171`; `doctor` status flags — `0bf8893` (34 passed).
+      Tests stub `ssh` (a global stub records and fails), mutations caught for each piece. Live, read-only:
+      `_doctor_hetzner` from the stage prints exactly what it did before (no `status-get` on the box yet). Not added:
+      the § A6 `ControlMaster` entry for `hetzner` in `modules/apps/ssh.nix` (a shared master opened without `-A`
+      silently drops agent forwarding for a later `ssh -A hetzner`; it is a nix change needing `re`): for Darren.
+      Follow-up: once the timer runs, a status flag can repeat doctor's own disk or reboot line (both kept for now).
 
 ## Review: steps 0–7 (round 1)
 
