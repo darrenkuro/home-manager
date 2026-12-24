@@ -2,7 +2,10 @@
 
 Per-machine state that hm cannot (yet) fully manage. Run `doctor` (functions/doctor.sh)
 anytime to verify the checkable items. It runs on every machine, with fewer checks on Linux (ft: gh, SSH key, disk,
-WakaTime, a pending reboot; hetzner: SSH key and its own health). Workflow: new manual step discovered → add it
+WakaTime, a pending reboot; hetzner: SSH key and its own health). Its checks run at once and print under four
+sections, `hm`, `accounts`, `server`, `machine`; `doctor <section>` runs one, `doctor quick` only the local checks
+(no network, under a second), `doctor audit` the slow scans plain `doctor` leaves out (Mac: a push URL to a work
+org; plain `doctor` reminds you once the last audit is a month old). Workflow: new manual step discovered → add it
 here → add a `doctor` check if verifiable → automate it if possible and move it up.
 `doctor` marks each line ● ok, ✗ a problem (counted; it then returns 1) or ▲ can't tell or a hint (not counted).
 The hetzner part also lists each non-ok check of the server's status store (`status-get --flags`, dev/server-infra

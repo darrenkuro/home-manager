@@ -1,6 +1,6 @@
 # `doctor`: sections + parallel
 
-Status: **planned 2026-12-24, not started** (plan stage done; next: one implementer, steps 0–8 below).
+Status: **done 2026-12-24** (steps 0–8 implemented; log at the end). Left for Darren: below.
 
 Darren's decision (2026-12-24): `doctor` prints its checks under section headers and runs them at the
 same time; `doctor <section>`, `doctor quick`, `doctor audit`; `doctor <host>` keeps working and takes
@@ -443,3 +443,29 @@ subshell and the runner sums into `_total`, not `_issues`.
 - A time limit is ▲ "can't tell", not ✗: no answer says nothing about the login.
 - `doctor quick` on a cache miss prints ▲ for `hm applied` instead of evaluating (keeps it under 1 s).
 - `fd` for the audit scan (no fallback to `find`: one code path), and the 30-day audit reminder.
+
+## Log (2026-12-24)
+
+| Step | Commit    | What                                                                        |
+| ---- | --------- | --------------------------------------------------------------------------- |
+| 1    | `7414c12` | split the key and hm checks                                                 |
+| 2    | `1f42469` | `_doctor_within` + the six call sites                                       |
+| 3    | `e120e17` | `_doctor_plan`, section headers                                             |
+| 4    | `fdd76ff` | modes (`a3ea0d1` fixed a shellcheck failure pushed with it: lesson written) |
+| 5    | `bbd89a8` | parallel runner                                                             |
+| 6    | `79117b4` | `fd` for the audit scan (5,574 `.git`, same list as `find`)                 |
+| 7    | `ab3a3b9` | 30-day audit reminder                                                       |
+| 8    | this one  | docs                                                                        |
+
+Timings, MacBook, warm eval cache: `doctor` 14.1–14.9 s before, 2.24–2.45 s after (five runs; one earlier run
+on a slow network was 10 s, bounded by the 8–10 s limits); `doctor quick` 0.17–0.21 s; `doctor audit` 12.4 s →
+1.9 s. Five runs printed byte-identical output but for the disk figure; against the old doctor the check lines are
+the same (pushurl moved to `audit`; `hm applied (evaluating…)` gone). Ctrl-C through a pty at 0.2, 0.5 and 1.2 s:
+status 130, no trap, job, process or `hm-doctor.*` left. `doctor | head -3`: status 141, nothing left, but it ends
+after the first check (~2.4 s), not at once: the runner only meets the closed pipe at its next write.
+`warn_create_global`: clean. Not run: `doctor work` (the iMac has the old doctor until `hmpll`).
+
+Deviations: the time-limit test is `test_doctor_timeout` and also covers hetzner; `test_doctor_sections` and a
+"check died" case in `test_doctor_run` were added; an empty host word (`doctor ""`, `doctor "" quick`) is a usage
+error; on a Mac, `hm applied` in quick mode also reads ▲ when only the darwin attr misses the cache (else a run
+after `sure` would read ✗).

@@ -75,7 +75,7 @@ When undoing a temporary tweak (e.g. a sed-uncommented toggle), stage the file's
 - 2026-12-20: `upgrade` step 4 (its own `re`, `a7a43cf`) works end to end, judged from the record: the lock commits `b59c129` (2026-12-17 14:03) and `567ec8a` (2026-12-18 20:09) were each followed within a minute by a new hm generation (506, 507). Nobody watched the "Activating (re)" line or the new shell.
 - 2026-12-21: a `let` name beats `with pkgs`, so `let gh = "…/bin/gh"` in `git.nix` turned `home.packages = with pkgs; [ gh ]` into a string and broke `re` ("not of type package"). Name such bindings apart from packages (`ghBin`). Checking one option (`nix eval …xdg.configFile."git/config".text`) did not catch it: before asking for `re`, evaluate the whole build for every machine, `nix eval --raw .#homeConfigurations.<machine>.activationPackage.drvPath` (evaluates, builds nothing).
 - 2026-12-21, testing mistake: while testing the work-org push block (`git.nix` `pushInsteadOf` → `readonly://`), an edge case (a remote with an explicit `pushurl`, which `pushInsteadOf` does not rewrite) was run against the real `42pedago/Reloaded_Piscine-Program` and created branch `zz-never` there as pedago42tirana (same commit as `main`, no content). Deleted with one `git push --delete` on Darren's go. Rule: test a block that guards a real remote only against an address that cannot exist (`https://example.invalid/42pedago/x.git` or a local bare repo under the same path prefix), never against the real org.
-- 2026-12-23: `_task` leaves its line open; `_done`, `_fail` and `_skip` clear it with `\r\033[K`, `_warn` does not, so a ▲ printed after a `_task` lands on the task's line. Clear the line first (`_doctor_cant` in `doctor.sh`).
+- 2026-12-23: `_task` leaves its line open; `_done`, `_fail` and `_skip` clear it with `\r\033[K`, `_warn` does not, so a ▲ printed after a `_task` lands on the task's line. Clear the line first (`doctor`'s runner prints `\r\033[K` before a check's block).
 - 2026-12-23: in a test, `out=$(_doctor_part)` runs the part in a subshell, so its `_issues` increment is lost and the count reads 0. Redirect the part's output into a file and read it back, then check `_issues` in the same shell.
 - 2026-12-23: zsh loses stdout for the rest of the shell when a shell function that ends a pipeline returns 128 or more
   under a redirection (`printf x | f > /dev/null 2>&1` with `f() { …; return 255; }`): every later `print` vanishes,
@@ -83,3 +83,20 @@ When undoing a temporary tweak (e.g. a sed-uncommented toggle), stage the file's
 - 2026-12-23: `command ls -t <glob>(N) | head -1` with no match runs `ls -t` with no argument, which lists the cwd:
   `anki-backup` and `anki-restore` would pick any file there (fixed `89dacdb`). Collect the glob into an array
   and call `ls` only when it is non-empty. Tests share one sandbox: a test that needs "no backups" sets its own dirs.
+- 2026-12-24, zsh background jobs (`doctor` runs its checks at once): a job started where job control is off (any
+  subshell, any script) ignores SIGINT, and so does every command it starts, so Ctrl-C left `sleep`, `ssh` and `nix`
+  running. `trap - INT` first thing in the job puts the default back; a command started with `&` inside that job
+  needs it again (`(trap - INT; "$@") &`).
+- 2026-12-24: `trap … EXIT` set inside a zsh function runs when that function returns, after its locals are gone (the
+  temp dir name was empty, nothing was removed). Set it in the body of the subshell that owns the locals.
+- 2026-12-24: `trap 'exit 130' PIPE` loops forever on "write error: broken pipe": the exit flushes stdout, which raises
+  PIPE again. Point stdout at `/dev/null` in the trap before `exit` (`exec > /dev/null 2>&1`). A process only learns
+  the pipe closed when it next writes, so `doctor | head -3` still ends after the first check (~2 s), not at once.
+- 2026-12-24: a test stub standing in for a hanging command must `exec sleep <n>`: a plain `sleep` inside a function
+  is a child the time limit (`_doctor_within`) does not kill.
+- 2026-12-24: shellcheck SC2030/SC2031 (a variable set in a `( … )` and read elsewhere) fails `scripts/check.sh`. Set
+  it before the subshell (`mktemp`, `local _issues=0` in the runner) and sum into a variable the subshells never
+  touch (`_total`).
+- 2026-12-24: `scripts/check.sh 2>&1 | grep -v '^  ok' && git commit` commits even when the gate fails (`grep` found
+  lines, so the pipeline is true): `a3ea0d1` fixed a shellcheck failure pushed that way. Gate on check.sh's own status
+  (`scripts/check.sh > log; rc=$?`).

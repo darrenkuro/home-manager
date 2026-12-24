@@ -46,8 +46,8 @@ machines, so every Mac has it anyway: one key, registered on GitHub as authentic
 - **Pushes to the work orgs are blocked** (`git.nix` `url."readonly://…".pushInsteadOf`): any push URL under
   `42pedago/` or `42learners/` (HTTPS, `git@github.com:` or `ssh://`) is rewritten to `readonly://`, whose remote
   helper `git-remote-readonly` prints "push blocked" and exits before anything is sent. Fetch and clone are
-  untouched. Gap: git does not rewrite an explicit `remote.<name>.pushurl`; `doctor` flags any that points at a
-  work org. The complete fix is a read-only role for the work account in those orgs, on GitHub.
+  untouched. Gap: git does not rewrite an explicit `remote.<name>.pushurl`; `doctor audit` flags any that points at
+  a work org (plain `doctor` reminds you to run it once the last audit is a month old). The complete fix is a read-only role for the work account in those orgs, on GitHub.
 
 ## New Mac
 

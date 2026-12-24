@@ -69,7 +69,7 @@ The darwin-store daemon (`modules/services/nix-daemon/spec.nix`) looks up the Ni
 
 `functions/*.sh`, sourced by `scripts/source.sh` (skips `_*.sh` helpers). Each file: `INSTALL_TAG` array (+ optional `INSTALL_PROFILE`) → dependency check via `_preamble.sh` → function definition. Tests: `tests/functions.zsh` (plain zsh, run `zsh -f tests/functions.zsh [name]`; part of `scripts/check.sh`). Helpers are top level and named `_<command>_…`, never defined inside a command (a run must leave nothing behind); `tests/functions.zsh` enforces it. Every public command starts with `_help "$0" "$@" && return 0`, which answers `-h`/`--help` with the comment block right above its definition (else the file's first one): keep that header current.
 
-`doctor` (`functions/doctor.sh`) is one `_doctor_<area>` function per check (● ok, ✗ counted, ▲ can't tell or hint), with a smaller set on Linux; `doctor <ssh-host>` (`doctor work`) runs that machine's own doctor over ssh.
+`doctor` (`functions/doctor.sh`) is one `_doctor_<check>` function per check (● ok, ✗ counted, ▲ can't tell or hint); `_doctor_plan` lists this machine's checks by section (`hm`, `accounts`, `server`, `machine`, plus `audit`, never in plain `doctor`), with a smaller set on Linux. All checks run at once as background jobs writing to a temp dir, printed in plan order; every network command goes through `_doctor_within` (a time limit, ▲ when reached). `doctor <section>`, `doctor quick` (local only, no network), `doctor audit`; `doctor <ssh-host> [mode]` (`doctor work`) runs that machine's own doctor over ssh.
 
 ### Config Files — Two Strategies
 

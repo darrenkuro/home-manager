@@ -187,7 +187,10 @@ gh auth login -h github.com -p https -w   # darrenkuro
 re && doctor
 ```
 
-From then on, `doctor <ssh-host>` (`doctor work`) runs another machine's doctor from here.
+`doctor` runs its checks at once and prints them under four sections; `doctor hm`, `doctor accounts`,
+`doctor server` or `doctor machine` runs one, `doctor quick` only the local checks (no network, under a
+second), and `doctor audit` the slow scans plain `doctor` leaves out (a push URL to a work org). From then
+on, `doctor <ssh-host>` (`doctor work`, `doctor work quick`) runs another machine's doctor from here.
 
 If the `sudo env ...` command still reports `Permission denied (publickey)`,
 confirm that `ssh-add -l` lists the key and that `ssh -T git@github.com` works
