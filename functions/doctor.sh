@@ -23,7 +23,7 @@ doctor() {
     local _host="" _mode=""
     case "$#:${1-}:${2-}" in
         0::) ;;
-        *:-* | *:*:-* | 1:: | 2::* | 2:*:) _host=- ;;
+        *:-* | 1:: | 2::* | 2:*:) _host=- ;;
         1:*) if _doctor_is_mode "$1"; then _mode=$1; else _host=$1; fi ;;
         2:*) if ! _doctor_is_mode "$1" && _doctor_is_mode "$2"; then _host=$1 _mode=$2; else _host=-; fi ;;
         *) _host=- ;;
