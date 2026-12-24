@@ -702,14 +702,14 @@ n=5" "_doctor_bad output and count"
 test_doctor_parts() {
     jq() { :; }
     load_one doctor.sh
-    local -a parts=(hm shortcuts alfred claude gh key pushurl hetzner server disk jobs backups wakatime touchid apps reboot)
+    local -a parts=(hm_repo hm_applied shortcuts alfred claude gh key github_ssh github_signing pushurl hetzner server disk jobs backups wakatime touchid apps reboot)
     local p
     for p in $parts; do eval "_doctor_$p() { print -r -- $p >> \"\$SANDBOX/parts\"; }"; done
     local -A want=(
-        "MAC PERSONAL" "hm shortcuts alfred claude gh key pushurl hetzner disk jobs backups wakatime touchid apps reboot"
-        "MAC WORK" "hm shortcuts alfred claude gh key pushurl disk jobs wakatime touchid apps reboot"
-        "LINUX PERSONAL" "hm gh key disk wakatime reboot"
-        "LINUX SERVER" "hm key server"
+        "MAC PERSONAL" "hm_repo hm_applied shortcuts alfred claude gh key github_ssh github_signing pushurl hetzner disk jobs backups wakatime touchid apps reboot"
+        "MAC WORK" "hm_repo hm_applied shortcuts alfred claude gh key github_ssh github_signing pushurl disk jobs wakatime touchid apps reboot"
+        "LINUX PERSONAL" "hm_repo hm_applied gh key github_ssh github_signing disk wakatime reboot"
+        "LINUX SERVER" "hm_repo hm_applied key server"
     )
     local machine
     for machine in "${(@k)want}"; do
@@ -982,7 +982,7 @@ test_doctor_locked() {
     _doctor_key_path() { print -rn -- $SANDBOX/k.pub; }
     locked_run() {
         local _issues=0
-        { _doctor_claude; _doctor_gh; _doctor_key; } > "$SANDBOX/locked.out"
+        { _doctor_claude; _doctor_gh; _doctor_github_ssh; _doctor_github_signing; } > "$SANDBOX/locked.out"
         plain "$(<$SANDBOX/locked.out)"
         print "n=$_issues"
     }

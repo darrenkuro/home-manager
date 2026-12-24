@@ -25,7 +25,8 @@ doctor() {
 
     _header "hm doctor ($HM_PROFILE)"
 
-    _doctor_hm
+    _doctor_hm_repo
+    _doctor_hm_applied
     # Linux runs a subset: ft (personal) and hetzner (server, which checks its own health)
     if [ "$HM_TAG" = MAC ]; then
         _doctor_shortcuts
@@ -34,6 +35,10 @@ doctor() {
     fi
     [ "$HM_PROFILE" = SERVER ] || _doctor_gh
     _doctor_key
+    if [ "$HM_PROFILE" != SERVER ]; then
+        _doctor_github_ssh
+        _doctor_github_signing
+    fi
     if [ "$HM_TAG" = MAC ]; then
         _doctor_pushurl
         [ "$HM_PROFILE" = PERSONAL ] && _doctor_hetzner
@@ -90,16 +95,10 @@ _doctor_bad() {
 }
 
 # --- hm itself: the repo is committed, pushed and pulled, and this machine runs what it holds
-_doctor_hm() {
-    local _state="${XDG_STATE_HOME:-$HOME/.local/state}"
-    _doctor_hm_repo "$HM"
-    _doctor_hm_applied "$HM" "$_state/home-manager/gcroots/current-home" "$_state/nix/profiles/home-manager" \
-        /nix/var/nix/profiles/system
-}
 
-# _doctor_hm_repo <repo>: uncommitted, not pushed, behind
+# _doctor_hm_repo [repo]: uncommitted, not pushed, behind ($HM by default)
 _doctor_hm_repo() {
-    local _hm=$1 _stale="" _st _tracked _untracked _ahead _behind _what="" _fixes=()
+    local _hm=${1:-$HM} _stale="" _st _tracked _untracked _ahead _behind _what="" _fixes=()
     GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=5' GIT_TERMINAL_PROMPT=0 \
         git -C "$_hm" fetch -q > /dev/null 2>&1 || _stale=" (as of the last fetch)"
     if ! git -C "$_hm" rev-parse -q --verify '@{upstream}' > /dev/null 2>&1; then
@@ -128,23 +127,26 @@ _doctor_hm_repo() {
     _doctor_bad "hm repo: ${_what#, }" "${_fixes[@]}"
 }
 
-# _doctor_hm_applied <repo> <generation link> <fallback profile> <system link>: the home-manager
-# generation this machine runs is the one the repo's working tree evaluates to (exact, no rebuild)
+# _doctor_hm_applied [repo] [generation link] [fallback profile] [system link]: the home-manager
+# generation this machine runs is the one the repo's working tree evaluates to (exact, no rebuild).
+# Defaults: $HM, this user's two home-manager links and the nix-darwin system profile.
 _doctor_hm_applied() {
-    local _hm=$1 _link=$2 _profile=$3 _sys=$4 _m _applied _want _darwin _since _c
+    local _state="${XDG_STATE_HOME:-$HOME/.local/state}"
+    local _hm=${1:-$HM} _link=${2:-$_state/home-manager/gcroots/current-home} \
+        _profile=${3:-$_state/nix/profiles/home-manager} _sys=${4:-/nix/var/nix/profiles/system} \
+        _m _applied _want _darwin _since _c
     _m=$(printf '%s' "$HM_NAME" | tr '[:upper:]' '[:lower:]')
-    _task "hm applied (evaluating…)"
     if ! command -v nix > /dev/null 2>&1; then
-        _doctor_cant "hm applied: can't tell (nix not on PATH)"
+        _warn "hm applied: can't tell (nix not on PATH)"
         return 0
     fi
     _applied=$(readlink "$_link" 2> /dev/null) || _applied=$(readlink -f "$_profile" 2> /dev/null)
     if [ -z "$_applied" ]; then
-        _doctor_cant "hm applied: can't tell (no generation link at $(_tildify "$_link"))"
+        _warn "hm applied: can't tell (no generation link at $(_tildify "$_link"))"
         return 0
     fi
     if ! _want=$(_doctor_hm_eval "$_hm" "$_m" "homeConfigurations.$_m.activationPackage.outPath"); then
-        _doctor_cant "hm applied: can't tell (${_want:-nix eval failed})"
+        _warn "hm applied: can't tell (${_want:-nix eval failed})"
         return 0
     fi
     if [ "$_want" = "$_applied" ]; then
@@ -206,12 +208,6 @@ _doctor_hm_system() {
 # _doctor_mtime <path>: its own mtime (a link's, not its target's) in epoch seconds
 _doctor_mtime() {
     if [ "$HM_TAG" = LINUX ]; then stat -c %Y "$1" 2> /dev/null; else /usr/bin/stat -f %m "$1" 2> /dev/null; fi
-}
-
-# _doctor_cant <message>: ▲ in place of a pending _task line
-_doctor_cant() {
-    printf '\r\033[K'
-    _warn "$1"
 }
 
 # --- Window tiling shortcuts (managed by modules/system/symbolic-hotkeys.nix)
@@ -314,32 +310,41 @@ _doctor_key_path() {
     printf '%s' "${_key/#\~/$HOME}"
 }
 
+# _doctor_key_show: how to print the public key for pasting into GitHub
+_doctor_key_show() {
+    if [ "$HM_TAG" = LINUX ]; then printf 'cat %s' "$(_doctor_key_path)"; else printf 'pbcopy < %s' "$(_doctor_key_path)"; fi
+}
+
 # --- SSH key: used for GitHub auth + commit signing and the hetzner deploy user
 _doctor_key() {
     local _key
     _key=$(_doctor_key_path)
-    local _show="pbcopy < $_key"
-    [ "$HM_TAG" = LINUX ] && _show="cat $_key"
     if [ -f "$_key" ]; then
         _done "ssh key present (${_key/#$HOME/~})"
     else
         _doctor_bad "ssh key (${_key/#$HOME/~} missing)" \
             "run: ssh-keygen -t ed25519 -f ${_key%.pub} (README) — or fix sshKey for this machine in flake.nix"
     fi
-    [ "$HM_PROFILE" = SERVER ] && return 0 # the server never talks to GitHub
+}
+
+# --- GitHub SSH auth with that key (not on the server: it never talks to GitHub)
+_doctor_github_ssh() {
     if ssh -o BatchMode=yes -o ConnectTimeout=5 -T git@github.com 2>&1 | grep -q "successfully authenticated"; then
         _done "GitHub SSH auth"
     else
-        _doctor_bad "GitHub SSH auth" "GitHub → Settings → SSH and GPG keys → New SSH key → Authentication Key ($_show)"
+        _doctor_bad "GitHub SSH auth" "GitHub → Settings → SSH and GPG keys → New SSH key → Authentication Key ($(_doctor_key_show))"
     fi
-    # Signing-key registration is what makes commits show "Verified". The per-user
-    # list is public, so the gh token needs no extra scope.
-    if gh api users/darrenkuro/ssh_signing_keys --jq '.[].key' 2> /dev/null | grep -qF "$(cut -d' ' -f1,2 "$_key" 2> /dev/null)"; then
+}
+
+# --- Signing-key registration is what makes commits show "Verified". The per-user
+# list is public, so the gh token needs no extra scope.
+_doctor_github_signing() {
+    if gh api users/darrenkuro/ssh_signing_keys --jq '.[].key' 2> /dev/null | grep -qF "$(cut -d' ' -f1,2 "$(_doctor_key_path)" 2> /dev/null)"; then
         _done "GitHub signing key registered"
     elif _doctor_locked; then
         _warn "GitHub signing key registration: can't tell (keychain locked over ssh)"
     else
-        _doctor_bad "GitHub signing key registration" "GitHub → Settings → SSH and GPG keys → New SSH key → Signing Key ($_show)"
+        _doctor_bad "GitHub signing key registration" "GitHub → Settings → SSH and GPG keys → New SSH key → Signing Key ($(_doctor_key_show))"
     fi
 }
 
