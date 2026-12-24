@@ -21,40 +21,15 @@ doctor() {
         _doctor_remote "$1"
         return
     fi
-    local _issues=0
+    local _issues=0 _sec _chk _q _last=""
 
     _header "hm doctor ($HM_PROFILE)"
 
-    _doctor_hm_repo
-    _doctor_hm_applied
-    # Linux runs a subset: ft (personal) and hetzner (server, which checks its own health)
-    if [ "$HM_TAG" = MAC ]; then
-        _doctor_shortcuts
-        _doctor_alfred
-        _doctor_claude
-    fi
-    [ "$HM_PROFILE" = SERVER ] || _doctor_gh
-    _doctor_key
-    if [ "$HM_PROFILE" != SERVER ]; then
-        _doctor_github_ssh
-        _doctor_github_signing
-    fi
-    if [ "$HM_TAG" = MAC ]; then
-        _doctor_pushurl
-        [ "$HM_PROFILE" = PERSONAL ] && _doctor_hetzner
-    fi
-    [ "$HM_PROFILE" = SERVER ] && _doctor_server
-    [ "$HM_PROFILE" = SERVER ] || _doctor_disk
-    if [ "$HM_TAG" = MAC ]; then
-        _doctor_jobs
-        [ "$HM_PROFILE" = PERSONAL ] && _doctor_backups
-    fi
-    [ "$HM_PROFILE" = SERVER ] || _doctor_wakatime
-    if [ "$HM_TAG" = MAC ]; then
-        _doctor_touchid
-        _doctor_apps
-    fi
-    [ "$HM_PROFILE" = SERVER ] || _doctor_reboot
+    while read -r _sec _chk _q; do
+        [ "$_sec" = "$_last" ] || _doctor_section "$_sec"
+        _last=$_sec
+        "_doctor_$_chk" < /dev/null # ssh reads stdin: it would eat the plan
+    done <<< "$(_doctor_plan)"
 
     printf '\n'
     if [ "$_issues" -eq 0 ]; then
@@ -63,6 +38,44 @@ doctor() {
         _fail "$_issues issue(s) need attention"
         return 1
     fi
+}
+
+# _doctor_plan: "<section> <check> <q|->" per line, in print order, for this machine
+# (q = also in doctor quick). Linux runs a subset: ft (personal) and hetzner (server,
+# which checks its own health).
+_doctor_plan() {
+    echo "hm hm_repo q"
+    echo "hm hm_applied q"
+    [ "$HM_TAG" = MAC ] && echo "accounts claude q"
+    [ "$HM_PROFILE" = SERVER ] || echo "accounts gh -"
+    echo "accounts key q"
+    [ "$HM_PROFILE" = SERVER ] || echo "accounts github_ssh -"
+    [ "$HM_PROFILE" = SERVER ] || echo "accounts github_signing -"
+    [ "$HM_PROFILE" = SERVER ] || echo "accounts wakatime q"
+    [ "$HM_TAG" = MAC ] && echo "accounts apps q"
+    [ "$HM_TAG$HM_PROFILE" = MACPERSONAL ] && echo "server hetzner -"
+    [ "$HM_PROFILE" = SERVER ] && echo "server server q"
+    if [ "$HM_TAG" = MAC ]; then
+        echo "machine shortcuts q"
+        echo "machine alfred q"
+        echo "machine touchid q"
+    fi
+    [ "$HM_PROFILE" = SERVER ] || echo "machine disk q"
+    [ "$HM_TAG" = MAC ] && echo "machine jobs q"
+    [ "$HM_TAG$HM_PROFILE" = MACPERSONAL ] && echo "machine backups q"
+    [ "$HM_PROFILE" = SERVER ] || echo "machine reboot q"
+    [ "$HM_TAG" = MAC ] && echo "audit pushurl -"
+    return 0
+}
+
+# _doctor_section <word>: the rule and title a section prints under
+_doctor_section() {
+    local _title=$1
+    case "$1" in
+        accounts) _title="accounts & keys" ;;
+        machine) _title="this machine" ;;
+    esac
+    printf '\n%b──%b %b%s%b\n' "$_C_CYAN" "$_C_RESET" "$_C_BOLD" "$_title" "$_C_RESET"
 }
 
 # _doctor_remote <host>: that machine's own doctor, its status passed back

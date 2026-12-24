@@ -698,25 +698,44 @@ n=5" "_doctor_bad output and count"
     eq "$_issues" 5 "_issues after one call"
 }
 
-# Which parts doctor runs on each machine (the table in docs/manual-setup.md)
-test_doctor_parts() {
+# Which checks doctor runs on each machine, by section, in print order
+# (the table in .claude/architecture-doctor-sections.md)
+test_doctor_plan() {
     jq() { :; }
     load_one doctor.sh
-    local -a parts=(hm_repo hm_applied shortcuts alfred claude gh key github_ssh github_signing pushurl hetzner server disk jobs backups wakatime touchid apps reboot)
-    local p
-    for p in $parts; do eval "_doctor_$p() { print -r -- $p >> \"\$SANDBOX/parts\"; }"; done
     local -A want=(
-        "MAC PERSONAL" "hm_repo hm_applied shortcuts alfred claude gh key github_ssh github_signing pushurl hetzner disk jobs backups wakatime touchid apps reboot"
-        "MAC WORK" "hm_repo hm_applied shortcuts alfred claude gh key github_ssh github_signing pushurl disk jobs wakatime touchid apps reboot"
-        "LINUX PERSONAL" "hm_repo hm_applied gh key github_ssh github_signing disk wakatime reboot"
-        "LINUX SERVER" "hm_repo hm_applied key server"
+        "MAC PERSONAL" "hm hm_repo q|hm hm_applied q|accounts claude q|accounts gh -|accounts key q|accounts github_ssh -|accounts github_signing -|accounts wakatime q|accounts apps q|server hetzner -|machine shortcuts q|machine alfred q|machine touchid q|machine disk q|machine jobs q|machine backups q|machine reboot q|audit pushurl -"
+        "MAC WORK" "hm hm_repo q|hm hm_applied q|accounts claude q|accounts gh -|accounts key q|accounts github_ssh -|accounts github_signing -|accounts wakatime q|accounts apps q|machine shortcuts q|machine alfred q|machine touchid q|machine disk q|machine jobs q|machine reboot q|audit pushurl -"
+        "LINUX PERSONAL" "hm hm_repo q|hm hm_applied q|accounts gh -|accounts key q|accounts github_ssh -|accounts github_signing -|accounts wakatime q|machine disk q|machine reboot q"
+        "LINUX SERVER" "hm hm_repo q|hm hm_applied q|accounts key q|server server q"
     )
     local machine
     for machine in "${(@k)want}"; do
-        : > "$SANDBOX/parts"
-        HM_TAG=${machine% *} HM_PROFILE=${machine#* } doctor > /dev/null
-        eq "${(j: :)${(f)$(<$SANDBOX/parts)}}" "${want[$machine]}" "$machine"
+        eq "$(HM_TAG=${machine% *} HM_PROFILE=${machine#* } _doctor_plan | paste -sd'|' -)" "${want[$machine]}" "$machine"
     done
+}
+
+# doctor calls each planned check once, in plan order, under a header per section
+test_doctor_sections() {
+    jq() { :; }
+    load_one doctor.sh
+    _doctor_plan() { print "hm a q\nhm b q\nmachine c q"; }
+    _doctor_a() { _done "a"; }
+    _doctor_b() { _doctor_bad "b"; }
+    _doctor_c() { _done "c"; }
+    local out
+    out=$(plain "$(doctor)")
+    eq "$out" "
+━━━ hm doctor (PERSONAL)
+
+── hm
+  ● a
+  ✗ b
+
+── this machine
+  ● c
+
+  ✗ 1 issue(s) need attention" "sectioned output"
 }
 
 # _doctor_server_report <label> <probe output>: what it prints, what it counts
