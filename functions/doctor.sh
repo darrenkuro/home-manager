@@ -45,9 +45,11 @@ _doctor_is_mode() {
     return 1
 }
 
-# _doctor_local [mode]: the title, then every check the mode picks, in plan order
+# _doctor_local [mode]: the title, then every check the mode picks at once, printed in plan order.
+# One subshell holds it all: its traps and variables never reach the caller's shell, job control
+# is off in it (no job notices), and on a terminal Ctrl-C reaches every check in it.
 _doctor_local() {
-    local _mode=${1-} _plan _doctor_quick="" _issues=0 _sec _chk _q _last=""
+    local _mode=${1-} _plan _doctor_quick="" _doctor_dir="" _doctor_pids=()
     [ "$_mode" = quick ] && _doctor_quick=1
     # none: every section but audit; quick: the q lines but audit; else: that section
     _plan=$(_doctor_plan | awk -v m="$_mode" '
@@ -58,19 +60,59 @@ _doctor_local() {
         _warn "no $_mode checks on this machine"
         return 0
     fi
+    _doctor_dir=$(mktemp -d "${TMPDIR:-/tmp}/hm-doctor.XXXXXX") || return 1
+    (
+        # here, not in _doctor_run: an EXIT trap set in a function runs after its locals are gone
+        trap _doctor_cleanup EXIT
+        trap 'kill "${_doctor_pids[@]}" 2> /dev/null; exit 130' INT TERM HUP
+        # stdout first: exit flushes it, which would raise PIPE again, forever
+        trap 'exec > /dev/null 2>&1; kill "${_doctor_pids[@]}" 2> /dev/null; exit 141' PIPE
+        _doctor_run "$_plan"
+    )
+}
+
+# _doctor_run <plan>: start every check, then print them in order; returns 1 when any counted a problem.
+# <n>.out is check n's stdout and stderr; <n>.n its issue count, written last, so also "finished".
+_doctor_run() {
+    # each check counts into its own copy of _issues (a subshell), so the runner sums into _total
+    local _sec _chk _q _n=0 _last="" _pend _c _total=0 _issues=0
     while read -r _sec _chk _q; do
+        _n=$((_n + 1))
+        (
+            trap - INT # a background job ignores SIGINT where job control is off, and so would its commands
+            "_doctor_$_chk"
+            echo "$_issues" > "$_doctor_dir/$_n.n"
+        ) > "$_doctor_dir/$_n.out" 2>&1 < /dev/null & # ssh reads stdin: it would eat the plan
+        _doctor_pids+=($!)
+    done <<< "$1"
+    _n=0
+    while read -r _sec _chk _q; do
+        _n=$((_n + 1))
         [ "$_sec" = "$_last" ] || _doctor_section "$_sec"
-        _last=$_sec
-        "_doctor_$_chk" < /dev/null # ssh reads stdin: it would eat the plan
-    done <<< "$_plan"
+        _last=$_sec _pend=""
+        if [ -t 1 ] && [ ! -e "$_doctor_dir/$_n.n" ]; then _task "${_chk//_/ }…" && _pend=1; fi
+        wait "${_doctor_pids[$_n]}" 2> /dev/null
+        [ -n "$_pend" ] && printf '\r\033[K'
+        cat "$_doctor_dir/$_n.out"
+        if _c=$(cat "$_doctor_dir/$_n.n" 2> /dev/null); then
+            _total=$((_total + _c))
+        else
+            _warn "${_chk//_/ }: can't tell (the check did not finish)"
+        fi
+    done <<< "$1"
 
     printf '\n'
-    if [ "$_issues" -eq 0 ]; then
+    if [ "$_total" -eq 0 ]; then
         _done "all checks passed"
     else
-        _fail "$_issues issue(s) need attention"
+        _fail "$_total issue(s) need attention"
         return 1
     fi
+}
+
+# _doctor_cleanup: remove the run's directory (only a path doctor made)
+_doctor_cleanup() {
+    case "$_doctor_dir" in */hm-doctor.*) /bin/rm -rf -- "$_doctor_dir" ;; esac
 }
 
 # _doctor_plan: "<section> <check> <q|->" per line, in print order, for this machine

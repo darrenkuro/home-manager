@@ -1063,6 +1063,51 @@ test_doctor_within() {
     eq "$?" 1 "255 comes back as 1"
 }
 
+# The checks run at once, print in plan order without interleaving, and leave nothing behind
+test_doctor_run() {
+    jq() { :; }
+    load_one doctor.sh
+    mkdir -p $SANDBOX/tmp
+    _doctor_plan() { print "hm a q\nhm b q\nmachine c q\nmachine d q"; }
+    _doctor_a() {
+        local i
+        for i in {1..50}; do [[ -e $SANDBOX/run.d ]] && break; sleep 0.1; done
+        [[ -e $SANDBOX/run.d ]] && _done "a saw d" || _warn "a ran alone"
+        _item "a line two"
+    }
+    _doctor_b() { print "b first"; sleep 0.2; _doctor_bad "b broke"; }
+    _doctor_c() { :; }
+    _doctor_d() { : > $SANDBOX/run.d; print -u2 "d to stderr"; _done "d"; }
+    local out rc
+    out=$(TMPDIR=$SANDBOX/tmp doctor)
+    rc=$?
+    eq "$(plain "$out")" "
+━━━ hm doctor (PERSONAL)
+
+── hm
+  ● a saw d
+    → a line two
+b first
+  ✗ b broke
+
+── this machine
+d to stderr
+  ● d
+
+  ✗ 1 issue(s) need attention" "parallel output"
+    eq "$rc" 1 "status with an issue"
+    eq "$(print -r -- $SANDBOX/tmp/hm-doctor.*(N))" "" "no run directory left"
+    _doctor_b() { _done "b"; }
+    out=$(TMPDIR=$SANDBOX/tmp doctor)
+    eq "$?" 0 "status, all passed"
+    has "$(plain "$out")" "● all checks passed"
+    # a check whose process dies says so (▲), and the run goes on
+    _doctor_c() { sh -c 'kill -9 $PPID'; }
+    out=$(TMPDIR=$SANDBOX/tmp doctor)
+    has "$(plain "$out")" "▲ c: can't tell (the check did not finish)"
+    eq "$(print -r -- $SANDBOX/tmp/hm-doctor.*(N))" "" "no run directory left"
+}
+
 # How doctor reads its arguments: local or remote, and the mode
 test_doctor_args() {
     jq() { :; }
