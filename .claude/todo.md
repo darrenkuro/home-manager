@@ -12,7 +12,12 @@ Defaults and park dates for the open items: `.claude/architecture-phase10-2026-1
 - [ ] Global keyboard shortcuts declared 2026-12-21 (`98f3ba9`, `3ad93fe`; MacBook only, exactly as they were) — needs Darren: `re` on the MacBook (no change expected: the dry run matched all 36 ids). Open decision: the work iMac's shortcuts differ a lot (61 off, Notification Center on, Center / Return on other keys, no 98 / 176 / 244–247, extra 248–251 / 256, 257–258 on): leave them undeclared, declare the iMac's own as they are, or give it the MacBook's (2026-12-21)
 - [ ] Manual pass by Darren, to learn it (not for agents): read the shell-function framework end to end — `functions/_preamble.sh` and `functions/_ui.sh` (shared setup and display helpers), how a `functions/*.sh` file becomes a shell command, and one or two real functions using them (`doctor.sh`, now one `_doctor_<area>` function per check, and `pull.sh`). Since 2026-12-23 the framework has tests (`tests/functions.zsh`, run by `scripts/check.sh`) and a naming rule (helpers are top level and named `_<command>_…`, enforced by the tests); note what is unclear here (2026-12-21)
 - [ ] New `doctor` on the other machines (2026-12-23) — needs Darren: `hmpll` on the iMac, hetzner and ft (no rebuild: function edits load in new shells), then `doctor work` from here shows the iMac's new output. The Linux subset and `tests/functions.zsh` have not run on a real Linux box yet: run `doctor` and `zsh -f $HM/tests/functions.zsh` on ft and hetzner once. After the next `sure`, `doctor` should still say "hm applied (applied by sure)"; "not applied" while a rebuild changes nothing means the store-path comparison is wrong: write a lesson
-- [ ] Unused commands — needs Darren: verdicts (report only, nothing changed; 2026-12-23). Callers: word-grep of this repo,
+- [ ] `doctor` sections + parallel (decided by Darren 2026-12-24) — plan ready: `.claude/architecture-doctor-sections.md`
+      (four sections `hm` / `accounts` / `server` / `machine`, `doctor <section>`, `doctor quick`, `doctor audit`, every check
+      at once with a time limit, ~13.7 s → ~2 s). Next: implement its steps 0–8. Its defaults (a time limit reads ▲, `fd`
+      for the audit scan, a 30-day audit reminder) stand unless Darren says otherwise
+- [ ] Unused commands verdicts: discuss later with Darren — pending, he said "discuss a bit later" (2026-12-24); the
+      verdicts below are a proposal (report only, nothing changed; 2026-12-23). Callers: word-grep of this repo,
       claude-config, the deployed skills (42admin included) and the Alfred prefs; use: MacBook zsh history since 2026-01-29
       (the iMac's is out of reach). Park = `INSTALL_TAG=()` (disabled is not deleted).
 
