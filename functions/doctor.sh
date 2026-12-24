@@ -49,7 +49,7 @@ _doctor_is_mode() {
 # One subshell holds it all: its traps and variables never reach the caller's shell, job control
 # is off in it (no job notices), and on a terminal Ctrl-C reaches every check in it.
 _doctor_local() {
-    local _mode=${1-} _plan _doctor_quick="" _doctor_dir="" _doctor_pids=()
+    local _mode=${1-} _plan _doctor_quick="" _doctor_dir="" _doctor_pids=() _rc _stamp
     [ "$_mode" = quick ] && _doctor_quick=1
     # none: every section but audit; quick: the q lines but audit; else: that section
     _plan=$(_doctor_plan | awk -v m="$_mode" '
@@ -69,6 +69,13 @@ _doctor_local() {
         trap 'exec > /dev/null 2>&1; kill "${_doctor_pids[@]}" 2> /dev/null; exit 141' PIPE
         _doctor_run "$_plan"
     )
+    _rc=$?
+    # an audit that ran to its end (0 or 1, not interrupted) resets _doctor_audit_age's reminder
+    if [ "$_mode" = audit ] && [ "$_rc" -le 1 ]; then
+        _stamp=$(_doctor_audit_stamp)
+        mkdir -p "${_stamp%/*}" && touch "$_stamp"
+    fi
+    return "$_rc"
 }
 
 # _doctor_run <plan>: start every check, then print them in order; returns 1 when any counted a problem.
@@ -139,6 +146,7 @@ _doctor_plan() {
     [ "$HM_TAG" = MAC ] && echo "machine jobs q"
     [ "$HM_TAG$HM_PROFILE" = MACPERSONAL ] && echo "machine backups q"
     [ "$HM_PROFILE" = SERVER ] || echo "machine reboot q"
+    [ "$HM_TAG" = MAC ] && echo "machine audit_age q"
     [ "$HM_TAG" = MAC ] && echo "audit pushurl -"
     return 0
 }
@@ -742,6 +750,24 @@ _doctor_reboot() {
     _days=$((($(date +%s) - _boot) / 86400))
     [ "$_days" -ge 14 ] && _warn "up $_days days, restart when convenient"
     return 0
+}
+
+# _doctor_audit_stamp: the file doctor audit touches when it ends
+_doctor_audit_stamp() { printf '%s/hm/doctor-audit' "${XDG_STATE_HOME:-$HOME/.local/state}"; }
+
+# --- doctor audit is never part of plain doctor: a hint (▲) once it is a month old, so the
+# check guarding the work-org push block still runs now and then
+_doctor_audit_age() {
+    local _t _days
+    _t=$(_doctor_mtime "$(_doctor_audit_stamp)")
+    if [ -z "$_t" ]; then
+        _warn "audit: never run"
+    else
+        _days=$((($(date +%s) - _t) / 86400))
+        [ "$_days" -gt 30 ] || return 0
+        _warn "audit: last run ${_days}d ago"
+    fi
+    _item "run: doctor audit"
 }
 
 # Each app only where it is installed (the work iMac has no Dropbox app).

@@ -704,8 +704,8 @@ test_doctor_plan() {
     jq() { :; }
     load_one doctor.sh
     local -A want=(
-        "MAC PERSONAL" "hm hm_repo q|hm hm_applied q|accounts claude q|accounts gh -|accounts key q|accounts github_ssh -|accounts github_signing -|accounts wakatime q|accounts apps q|server hetzner -|machine shortcuts q|machine alfred q|machine touchid q|machine disk q|machine jobs q|machine backups q|machine reboot q|audit pushurl -"
-        "MAC WORK" "hm hm_repo q|hm hm_applied q|accounts claude q|accounts gh -|accounts key q|accounts github_ssh -|accounts github_signing -|accounts wakatime q|accounts apps q|machine shortcuts q|machine alfred q|machine touchid q|machine disk q|machine jobs q|machine reboot q|audit pushurl -"
+        "MAC PERSONAL" "hm hm_repo q|hm hm_applied q|accounts claude q|accounts gh -|accounts key q|accounts github_ssh -|accounts github_signing -|accounts wakatime q|accounts apps q|server hetzner -|machine shortcuts q|machine alfred q|machine touchid q|machine disk q|machine jobs q|machine backups q|machine reboot q|machine audit_age q|audit pushurl -"
+        "MAC WORK" "hm hm_repo q|hm hm_applied q|accounts claude q|accounts gh -|accounts key q|accounts github_ssh -|accounts github_signing -|accounts wakatime q|accounts apps q|machine shortcuts q|machine alfred q|machine touchid q|machine disk q|machine jobs q|machine reboot q|machine audit_age q|audit pushurl -"
         "LINUX PERSONAL" "hm hm_repo q|hm hm_applied q|accounts gh -|accounts key q|accounts github_ssh -|accounts github_signing -|accounts wakatime q|machine disk q|machine reboot q"
         "LINUX SERVER" "hm hm_repo q|hm hm_applied q|accounts key q|server server q"
     )
@@ -1130,6 +1130,23 @@ test_doctor_pushurl() {
     has "$out" "▲ push URLs: can't tell (fd not on PATH)"
 }
 
+# A month after the last doctor audit (or never), a hint to run it; doctor audit resets it
+test_doctor_audit_age() {
+    jq() { :; }
+    load_one doctor.sh
+    local now=$(date +%s) out
+    _doctor_mtime() { :; }
+    eq "$(plain "$(hm_doc _doctor_audit_age)")" $'  ▲ audit: never run\n    → run: doctor audit\nn=0' "never run"
+    _doctor_mtime() { print $((now - 40 * 86400)); }
+    eq "$(plain "$(hm_doc _doctor_audit_age)")" $'  ▲ audit: last run 40d ago\n    → run: doctor audit\nn=0' "40 days"
+    _doctor_mtime() { print $((now - 5 * 86400)); }
+    eq "$(hm_doc _doctor_audit_age)" $'\nn=0' "5 days: nothing"
+    _doctor_pushurl() { _done "pushurl"; }
+    mkdir -p $SANDBOX/tmp
+    TMPDIR=$SANDBOX/tmp doctor audit > /dev/null
+    [[ -e $XDG_STATE_HOME/hm/doctor-audit ]] || { print "no stamp after doctor audit"; exit 1; }
+}
+
 # How doctor reads its arguments: local or remote, and the mode
 test_doctor_args() {
     jq() { :; }
@@ -1163,13 +1180,13 @@ test_doctor_quick() {
     local c
     # (a) the q rows of the Mac personal plan, nothing else
     for c in hm_repo hm_applied claude gh key github_ssh github_signing wakatime apps hetzner server \
-        shortcuts alfred touchid disk jobs backups reboot pushurl; do
+        shortcuts alfred touchid disk jobs backups reboot audit_age pushurl; do
         eval "_doctor_$c() { print -r -- $c >> \"\$SANDBOX/quick.ran\"; }"
     done
     : > $SANDBOX/quick.ran
     doctor quick > /dev/null
     eq "$(sort $SANDBOX/quick.ran | paste -sd' ' -)" \
-        "alfred apps backups claude disk hm_applied hm_repo jobs key reboot shortcuts touchid wakatime" "quick picks"
+        "alfred apps audit_age backups claude disk hm_applied hm_repo jobs key reboot shortcuts touchid wakatime" "quick picks"
     # (b) the real hm_repo, hm_applied and reboot, with every network command logged
     unfunction _doctor_hm_repo _doctor_hm_applied _doctor_reboot
     load_one doctor.sh
