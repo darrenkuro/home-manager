@@ -2,34 +2,67 @@ INSTALL_TAG=(MAC LINUX)
 REQUIRED_TOOLS=(jq)
 _check_preamble || return 0
 
-# doctor [ssh-host] — verify per-machine state that hm can't fully manage.
-# With a host (`doctor work`) it runs that machine's own doctor over ssh (hm pulled there);
-# keychain-backed checks say "can't tell" there, as the login keychain stays locked over ssh.
+# doctor [<ssh-host>] [<section> | quick | audit] — verify per-machine state that hm can't fully manage.
+#
+#   doctor              every section: hm, accounts, server, machine
+#   doctor <section>    one of them (doctor hm)
+#   doctor quick        local checks only: no network, under a second
+#   doctor audit        slow scans that rarely change (a push URL to a work org); never part of plain doctor
+#   doctor <ssh-host>   that machine's own doctor over ssh (doctor work, doctor work quick; hm pulled there);
+#                       keychain-backed checks say "can't tell" there, as the login keychain stays locked over ssh
+#
+# The checks run at once, each network command under a time limit, and print in a fixed order.
 # Companion checklist: docs/manual-setup.md (add new items there first,
 # then a check here, then automate where possible).
 #
 # ● ok   ✗ a problem, counted (doctor returns 1)   ▲ can't tell, or a hint; not counted
 #
-# One function per area below; each adds to doctor's local _issues (dynamic scope).
+# One function per check below (_doctor_plan lists them by section); each adds to _issues (dynamic scope).
 doctor() {
     _help "$0" "$@" && return 0
-    if [ $# -gt 1 ] || [ "${1#-}" != "${1-}" ]; then
-        echo "usage: doctor [ssh-host]" >&2
+    local _host="" _mode=""
+    case "$#:${1-}:${2-}" in
+        0::) ;;
+        *:-* | *:*:-* | 1:: | 2::* | 2:*:) _host=- ;;
+        1:*) if _doctor_is_mode "$1"; then _mode=$1; else _host=$1; fi ;;
+        2:*) if ! _doctor_is_mode "$1" && _doctor_is_mode "$2"; then _host=$1 _mode=$2; else _host=-; fi ;;
+        *) _host=- ;;
+    esac
+    if [ "$_host" = - ]; then
+        echo "usage: doctor [<ssh-host>] [hm|accounts|server|machine|quick|audit]" >&2
         return 2
     fi
-    if [ $# -eq 1 ]; then
-        _doctor_remote "$1"
+    if [ -n "$_host" ]; then
+        _doctor_remote "$_host" "$_mode"
         return
     fi
-    local _issues=0 _sec _chk _q _last=""
+    _doctor_local "$_mode"
+}
 
-    _header "hm doctor ($HM_PROFILE)"
+# _doctor_is_mode <word>: true for a section name, quick or audit
+_doctor_is_mode() {
+    case "$1" in hm | accounts | server | machine | quick | audit) return 0 ;; esac
+    return 1
+}
 
+# _doctor_local [mode]: the title, then every check the mode picks, in plan order
+_doctor_local() {
+    local _mode=${1-} _plan _doctor_quick="" _issues=0 _sec _chk _q _last=""
+    [ "$_mode" = quick ] && _doctor_quick=1
+    # none: every section but audit; quick: the q lines but audit; else: that section
+    _plan=$(_doctor_plan | awk -v m="$_mode" '
+        (m == "" && $1 != "audit") || (m == "quick" && $1 != "audit" && $3 == "q") ||
+        (m != "" && m != "quick" && $1 == m)')
+    _header "hm doctor ($HM_PROFILE${_mode:+, $_mode})"
+    if [ -z "$_plan" ]; then
+        _warn "no $_mode checks on this machine"
+        return 0
+    fi
     while read -r _sec _chk _q; do
         [ "$_sec" = "$_last" ] || _doctor_section "$_sec"
         _last=$_sec
         "_doctor_$_chk" < /dev/null # ssh reads stdin: it would eat the plan
-    done <<< "$(_doctor_plan)"
+    done <<< "$_plan"
 
     printf '\n'
     if [ "$_issues" -eq 0 ]; then
@@ -78,14 +111,15 @@ _doctor_section() {
     printf '\n%b──%b %b%s%b\n' "$_C_CYAN" "$_C_RESET" "$_C_BOLD" "$_title" "$_C_RESET"
 }
 
-# _doctor_remote <host>: that machine's own doctor, its status passed back
+# _doctor_remote <host> [mode]: that machine's own doctor, its status passed back. The mode is
+# one of _doctor_is_mode's fixed words, so nothing foreign reaches the remote shell.
 _doctor_remote() {
     local _rc
     if ! ssh -o BatchMode=yes -o ConnectTimeout=10 "$1" true 2> /dev/null; then
         echo "doctor: $1 unreachable" >&2
         return 1
     fi
-    ssh -o BatchMode=yes "$1" "zsh -lc 'source \"\$HM/scripts/source.sh\" && doctor'"
+    ssh -o BatchMode=yes "$1" "zsh -lc 'source \"\$HM/scripts/source.sh\" && doctor${2:+ $2}'"
     _rc=$?
     [ "$_rc" -eq 127 ] && echo "doctor: $1 has no doctor (pull hm on $1)" >&2
     return "$_rc"
@@ -139,8 +173,12 @@ _doctor_within() {
 # _doctor_hm_repo [repo]: uncommitted, not pushed, behind ($HM by default)
 _doctor_hm_repo() {
     local _hm=${1:-$HM} _stale="" _st _tracked _untracked _ahead _behind _what="" _fixes=()
-    GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=5' GIT_TERMINAL_PROMPT=0 \
-        _doctor_within 10 git -C "$_hm" fetch -q > /dev/null 2>&1 || _stale=" (as of the last fetch)"
+    if [ -n "${_doctor_quick-}" ]; then
+        _stale=" (as of the last fetch)"
+    else
+        GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=5' GIT_TERMINAL_PROMPT=0 \
+            _doctor_within 10 git -C "$_hm" fetch -q > /dev/null 2>&1 || _stale=" (as of the last fetch)"
+    fi
     if ! git -C "$_hm" rev-parse -q --verify '@{upstream}' > /dev/null 2>&1; then
         _warn "hm repo: can't tell (no upstream branch)"
         return 0
@@ -174,7 +212,7 @@ _doctor_hm_applied() {
     local _state="${XDG_STATE_HOME:-$HOME/.local/state}"
     local _hm=${1:-$HM} _link=${2:-$_state/home-manager/gcroots/current-home} \
         _profile=${3:-$_state/nix/profiles/home-manager} _sys=${4:-/nix/var/nix/profiles/system} \
-        _m _applied _want _darwin _since _c
+        _m _applied _want _darwin="" _rc=0 _since _c
     _m=$(printf '%s' "$HM_NAME" | tr '[:upper:]' '[:lower:]')
     if ! command -v nix > /dev/null 2>&1; then
         _warn "hm applied: can't tell (nix not on PATH)"
@@ -189,11 +227,15 @@ _doctor_hm_applied() {
         _warn "hm applied: can't tell (${_want:-nix eval failed})"
         return 0
     fi
+    if [ "$_want" != "$_applied" ] && [ "$HM_TAG" = MAC ]; then
+        _darwin=$(_doctor_hm_eval "$_hm" "$_m" "darwinConfigurations.$_m.config.home-manager.users.$USER.home.activationPackage.outPath")
+        _rc=$?
+    fi
     if [ "$_want" = "$_applied" ]; then
         _done "hm applied (generation matches the repo)"
-    elif [ "$HM_TAG" = MAC ] &&
-        _darwin=$(_doctor_hm_eval "$_hm" "$_m" "darwinConfigurations.$_m.config.home-manager.users.$USER.home.activationPackage.outPath") &&
-        [ "$_darwin" = "$_applied" ]; then
+    elif [ "$_rc" -eq 2 ]; then
+        _warn "hm applied: can't tell ($_darwin)"
+    elif [ "$_rc" -eq 0 ] && [ "$_darwin" = "$_applied" ]; then
         _done "hm applied (applied by sure)"
     else
         [ -L "$_link" ] || _link=$_profile
@@ -212,13 +254,19 @@ _doctor_hm_applied() {
 
 # _doctor_hm_eval <repo> <machine> <flake attr>: the attr's outPath, or the first error line and
 # status 1. Cached per HEAD and working-tree diff, so only the first run after a change pays ~4 s.
+# doctor quick never evaluates: on a cache miss it prints why and returns 2.
 _doctor_hm_eval() {
     local _hm=$1 _attr=$3 _cache="${XDG_CACHE_HOME:-$HOME/.cache}/hm/doctor-want-$2" _key _out
     _key="$(git -C "$_hm" rev-parse HEAD 2> /dev/null)-$(git -C "$_hm" diff HEAD 2> /dev/null | cksum | cut -d' ' -f1)"
     if [ "$(head -1 "$_cache" 2> /dev/null)" = "$_key" ]; then
         _out=$(awk -v a="$_attr" 'NR > 1 && $1 == a { print $2; exit }' "$_cache")
         [ -n "$_out" ] && printf '%s' "$_out" && return 0
-    else
+    fi
+    if [ -n "${_doctor_quick-}" ]; then
+        printf 'not evaluated since the last change; run: doctor hm'
+        return 2
+    fi
+    if [ "$(head -1 "$_cache" 2> /dev/null)" != "$_key" ]; then
         mkdir -p "${_cache%/*}" && printf '%s\n' "$_key" > "$_cache"
     fi
     if ! _out=$(nix eval --offline --raw "$_hm#$_attr" 2> "$_cache.err"); then
@@ -639,8 +687,8 @@ _doctor_reboot() {
         _warn "reboot pending${_pkgs:+ (${_pkgs// /, })}"
         return 0
     fi
-    local _titles _boot _days
-    _titles=$(_doctor_within 5 softwareupdate --list --no-scan 2> /dev/null |
+    local _titles="" _boot _days
+    [ -n "${_doctor_quick-}" ] || _titles=$(_doctor_within 5 softwareupdate --list --no-scan 2> /dev/null |
         awk '/Action: restart/ { sub(/.*Title: /, ""); sub(/, Version:.*/, ""); printf "%s%s", sep, $0; sep = ", " }')
     [ -n "$_titles" ] && _warn "macOS update waiting for a restart: $_titles"
     _boot=$(sysctl -n kern.boottime 2> /dev/null | sed -n 's/^{ sec = \([0-9]*\).*/\1/p')

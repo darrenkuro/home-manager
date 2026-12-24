@@ -719,7 +719,8 @@ test_doctor_plan() {
 test_doctor_sections() {
     jq() { :; }
     load_one doctor.sh
-    _doctor_plan() { print "hm a q\nhm b q\nmachine c q"; }
+    _doctor_plan() { print "hm a q\nhm b q\nmachine c q\naudit d -"; }
+    _doctor_d() { _doctor_bad "d"; }
     _doctor_a() { _done "a"; }
     _doctor_b() { _doctor_bad "b"; }
     _doctor_c() { _done "c"; }
@@ -1062,6 +1063,70 @@ test_doctor_within() {
     eq "$?" 1 "255 comes back as 1"
 }
 
+# How doctor reads its arguments: local or remote, and the mode
+test_doctor_args() {
+    jq() { :; }
+    load_one doctor.sh
+    _doctor_local() { print "local:$1"; }
+    _doctor_remote() { print "remote:$1:${2-}"; }
+    local args want out err
+    for args want in \
+        "" local: \
+        hm local:hm accounts local:accounts server local:server machine local:machine \
+        quick local:quick audit local:audit \
+        work remote:work: "work quick" remote:work:quick "work hm" remote:work:hm "work audit" remote:work:audit; do
+        eq "$(doctor ${=args})" "$want" "doctor $args"
+    done
+    for args in "work bogus" "quick hm" "a b c" --bogus -h- "work -x" "-x quick"; do
+        err=$(doctor ${=args} 2>&1 > /dev/null)
+        eq "$?" 2 "doctor $args: status"
+        eq "$err" "usage: doctor [<ssh-host>] [hm|accounts|server|machine|quick|audit]" "doctor $args: usage"
+    done
+    err=$(doctor "" 2>&1 > /dev/null)
+    eq "$?" 2 "doctor '': status"
+    err=$(doctor "" quick 2>&1 > /dev/null)
+    eq "$?" 2 "doctor '' quick: status"
+}
+
+# doctor quick runs only the local checks and never reaches the network
+test_doctor_quick() {
+    mac_only # hm applied reads link mtimes with BSD stat
+    jq() { :; }
+    load_one doctor.sh
+    local c
+    # (a) the q rows of the Mac personal plan, nothing else
+    for c in hm_repo hm_applied claude gh key github_ssh github_signing wakatime apps hetzner server \
+        shortcuts alfred touchid disk jobs backups reboot pushurl; do
+        eval "_doctor_$c() { print -r -- $c >> \"\$SANDBOX/quick.ran\"; }"
+    done
+    : > $SANDBOX/quick.ran
+    doctor quick > /dev/null
+    eq "$(sort $SANDBOX/quick.ran | paste -sd' ' -)" \
+        "alfred apps backups claude disk hm_applied hm_repo jobs key reboot shortcuts touchid wakatime" "quick picks"
+    # (b) the real hm_repo, hm_applied and reboot, with every network command logged
+    unfunction _doctor_hm_repo _doctor_hm_applied _doctor_reboot
+    load_one doctor.sh
+    hm_repo hmq
+    local r=$SANDBOX/hmq/repo link=$SANDBOX/hmq/current-home sys=$SANDBOX/hmq/system out
+    ln -s /nix/store/qqq-home $link
+    ln -s system-1-link $sys
+    touch -h -t 203001010000 $sys
+    : > $SANDBOX/net.log
+    for c in ssh gh nix softwareupdate _doctor_within; do
+        eval "$c() { print -r -- $c >> \"\$SANDBOX/net.log\"; return 1; }"
+    done
+    git() { [[ " $* " == *" fetch "* ]] && print fetch >> $SANDBOX/net.log; command git "$@"; }
+    local _doctor_quick=1
+    HM_NAME=QUICK
+    out=$(hm_doc _doctor_hm_repo $r)
+    has "$out" "● hm repo (clean, pushed, up to date as of the last fetch)"
+    out=$(hm_doc _doctor_hm_applied $r $link /nonexistent $sys)
+    has "$out" "▲ hm applied: can't tell (not evaluated since the last change; run: doctor hm)"
+    has "$out" "n=0"
+    hm_doc _doctor_reboot > /dev/null
+    eq "$(<$SANDBOX/net.log)" "" "no network command"
+}
+
 test_doctor_remote() {
     jq() { :; }
     load_one doctor.sh
@@ -1078,6 +1143,7 @@ test_doctor_remote() {
     has "$(doctor work)" "remote ran: zsh -lc 'source \"\$HM/scripts/source.sh\" && doctor'"
     doctor work > /dev/null
     eq "$?" 3 "remote status comes back"
+    has "$(doctor work quick)" "remote ran: zsh -lc 'source \"\$HM/scripts/source.sh\" && doctor quick'"
     ssh() { [[ ${@[-1]} == true ]] && return 0; return 127; }
     err=$(doctor work 2>&1)
     eq "$?" 127 "no doctor there"
