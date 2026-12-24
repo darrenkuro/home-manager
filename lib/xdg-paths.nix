@@ -39,6 +39,7 @@
     DOTNET_CLI_TELEMETRY_OPTOUT = "1";
     MPLCONFIGDIR = "${home}/.config/matplotlib";
     PKUSEG_HOME = "${home}/.local/share/pkuseg"; # spaCy Chinese segmentation models
+    ANSIBLE_HOME = "${home}/.local/share/ansible"; # ansible-core ≥2.14: root of ~/.ansible (tmp, collections, roles, galaxy cache)
     clasp_config_auth = "${home}/.config/google/clasprc.json"; # clasp (Apps Script CLI) login token, beside the service-account key; lowercase is clasp's own spelling
 
     # ── Tools ──
