@@ -488,12 +488,16 @@ _doctor_github_signing() {
     fi
 }
 
-# An explicit remote pushurl skips the work-org push block (git.nix pushInsteadOf): flag any
+# An explicit remote pushurl skips the work-org push block (git.nix pushInsteadOf): flag any.
+# fd walks the ~100,000 directories in about a second (find took five).
 _doctor_pushurl() {
     local _pushurls _f _fixes=()
-    _pushurls=$(find "$HOME/Documents" "$HOME/.config" -name node_modules -prune -o -name .git -type d -prune \
-        -exec sh -c 'for d; do printf "%s/config\n" "$d"; done' sh {} + 2> /dev/null |
-        tr '\n' '\0' | xargs -0 grep -lE '^[[:space:]]*pushurl[[:space:]]*=.*github\.com[:/](42pedago|42learners)/' 2> /dev/null)
+    if ! command -v fd > /dev/null 2>&1; then
+        _warn "push URLs: can't tell (fd not on PATH)"
+        return 0
+    fi
+    _pushurls=$(fd -HI -t d --prune -E node_modules '^\.git$' "$HOME/Documents" "$HOME/.config" \
+        -X grep -lE '^[[:space:]]*pushurl[[:space:]]*=.*github\.com[:/](42pedago|42learners)/' '{}/config' 2> /dev/null)
     if [ -z "$_pushurls" ]; then
         _done "no push URL to a work org"
     else

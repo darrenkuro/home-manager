@@ -1108,6 +1108,28 @@ d to stderr
     eq "$(print -r -- $SANDBOX/tmp/hm-doctor.*(N))" "" "no run directory left"
 }
 
+# doctor audit: a remote pushurl to a work org is flagged, naming the repo
+test_doctor_pushurl() {
+    ((${+commands[fd]})) || exit 77
+    jq() { :; }
+    load_one doctor.sh
+    local r=$HOME/Documents/dev/pu out
+    mkdir -p $HOME/Documents/dev/pu/node_modules/dep
+    git init -q $r
+    git init -q $r/node_modules/dep # skipped, as find skipped it
+    git -C $r/node_modules/dep config remote.origin.pushurl git@github.com:42pedago/y.git
+    out=$(hm_doc _doctor_pushurl)
+    has "$out" "● no push URL to a work org"
+    has "$out" "n=0"
+    git -C $r config remote.origin.pushurl git@github.com:42pedago/x.git
+    out=$(hm_doc _doctor_pushurl)
+    has "$out" "✗ push URL to a work org (skips the push block)"
+    has "$out" "→ $r: git config --unset-all remote.<name>.pushurl"
+    has "$out" "n=1"
+    out=$(PATH=/nonexistent hm_doc _doctor_pushurl)
+    has "$out" "▲ push URLs: can't tell (fd not on PATH)"
+}
+
 # How doctor reads its arguments: local or remote, and the mode
 test_doctor_args() {
     jq() { :; }
