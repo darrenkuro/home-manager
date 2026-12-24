@@ -1000,6 +1000,49 @@ test_doctor_locked() {
     has "$out" "n=3"
 }
 
+# A network check past its time limit can't tell (▲), never counts
+test_doctor_timeout() {
+    jq() { :; }
+    load_one doctor.sh
+    _doctor_within() { return 124; }
+    print "ssh-ed25519 AAAA t" > $SANDBOX/k.pub
+    _doctor_key_path() { print -rn -- $SANDBOX/k.pub; }
+    local _issues=0 out
+    { _doctor_gh; _doctor_github_ssh; _doctor_github_signing; _doctor_hetzner; } > "$SANDBOX/timeout.out"
+    out=$(plain "$(<$SANDBOX/timeout.out)")
+    eq "$out" "  ▲ gh login: can't tell (no answer in 8s)
+  ▲ GitHub SSH auth: can't tell (no answer in 8s)
+  ▲ GitHub signing key registration: can't tell (no answer in 8s)
+  ▲ hetzner: can't tell (no answer in 15s)" "time-limit lines"
+    eq "$_issues" 0 "nothing counted"
+}
+
+test_doctor_within() {
+    jq() { :; }
+    load_one doctor.sh
+    _doctor_within 5 false
+    eq "$?" 1 "false"
+    _doctor_within 5 true
+    eq "$?" 0 "true"
+    eq "$(print x | _doctor_within 5 cat)" x "stdin passed on"
+    three() { print "args:$*"; return 3; }
+    eq "$(_doctor_within 5 three a b)" "args:a b" "a function as the command"
+    _doctor_within 5 three > /dev/null
+    eq "$?" 3 "its status"
+    local start=$SECONDS
+    _doctor_within 1 sleep 5
+    eq "$?" 124 "killed at the limit"
+    ((SECONDS - start < 4)) || { print "took $((SECONDS - start)) s"; exit 1; }
+    hang() { exec sleep 5; }
+    start=$SECONDS
+    _doctor_within 1 hang
+    eq "$?" 124 "a hanging function"
+    ((SECONDS - start < 4)) || { print "hang took $((SECONDS - start)) s"; exit 1; }
+    big() { return 255; }
+    _doctor_within 5 big
+    eq "$?" 1 "255 comes back as 1"
+}
+
 test_doctor_remote() {
     jq() { :; }
     load_one doctor.sh

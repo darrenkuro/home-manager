@@ -94,13 +94,40 @@ _doctor_bad() {
     _issues=$((_issues + 1))
 }
 
+# _doctor_within <seconds> <command…>: run it with stdin passed on; past <seconds> it is killed and
+# the status is 124. Any other status above 125 comes back as 1 (lesson 2026-12-23: a function ending
+# a pipeline must not return 128+). The only way a check may reach the network or a slow daemon.
+_doctor_within() {
+    local _secs=$1 _pid _timer _sleep _rc
+    shift
+    (
+        trap - INT
+        "$@"
+    ) <&0 &
+    _pid=$!
+    (
+        sleep "$_secs" &
+        _sleep=$!
+        trap 'kill $_sleep 2> /dev/null; exit 0' TERM INT
+        wait $_sleep && kill "$_pid" 2> /dev/null
+    ) > /dev/null 2>&1 < /dev/null &
+    _timer=$!
+    wait "$_pid"
+    _rc=$?
+    kill "$_timer" 2> /dev/null
+    wait "$_timer" 2> /dev/null
+    [ "$_rc" -eq 143 ] && return 124
+    [ "$_rc" -gt 125 ] && return 1
+    return "$_rc"
+}
+
 # --- hm itself: the repo is committed, pushed and pulled, and this machine runs what it holds
 
 # _doctor_hm_repo [repo]: uncommitted, not pushed, behind ($HM by default)
 _doctor_hm_repo() {
     local _hm=${1:-$HM} _stale="" _st _tracked _untracked _ahead _behind _what="" _fixes=()
     GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=5' GIT_TERMINAL_PROMPT=0 \
-        git -C "$_hm" fetch -q > /dev/null 2>&1 || _stale=" (as of the last fetch)"
+        _doctor_within 10 git -C "$_hm" fetch -q > /dev/null 2>&1 || _stale=" (as of the last fetch)"
     if ! git -C "$_hm" rev-parse -q --verify '@{upstream}' > /dev/null 2>&1; then
         _warn "hm repo: can't tell (no upstream branch)"
         return 0
@@ -275,9 +302,11 @@ _doctor_claude() {
 _doctor_gh() {
     local _gh _want=(darrenkuro pedago42tirana) _login="   (pedago42tirana first, darrenkuro last)"
     [ "$HM_TAG" = LINUX ] && _want=(darrenkuro) _login=""
-    _gh=$(gh auth status --json hosts --jq \
+    _gh=$(_doctor_within 8 gh auth status --json hosts --jq \
         '.hosts["github.com"][]? | "\(.login) \(.active) \(.state)"' 2> /dev/null)
-    if [ -z "$_gh" ] && _doctor_locked; then
+    if [ $? -eq 124 ]; then
+        _warn "gh login: can't tell (no answer in 8s)"
+    elif [ -z "$_gh" ] && _doctor_locked; then
         _warn "gh login: can't tell (keychain locked over ssh)"
     elif [ -z "$_gh" ]; then
         _doctor_bad "gh: no github.com login" \
@@ -329,7 +358,11 @@ _doctor_key() {
 
 # --- GitHub SSH auth with that key (not on the server: it never talks to GitHub)
 _doctor_github_ssh() {
-    if ssh -o BatchMode=yes -o ConnectTimeout=5 -T git@github.com 2>&1 | grep -q "successfully authenticated"; then
+    local _out
+    _out=$(_doctor_within 8 ssh -o BatchMode=yes -o ConnectTimeout=5 -T git@github.com 2>&1)
+    if [ $? -eq 124 ]; then
+        _warn "GitHub SSH auth: can't tell (no answer in 8s)"
+    elif printf '%s\n' "$_out" | grep -q "successfully authenticated"; then
         _done "GitHub SSH auth"
     else
         _doctor_bad "GitHub SSH auth" "GitHub → Settings → SSH and GPG keys → New SSH key → Authentication Key ($(_doctor_key_show))"
@@ -339,7 +372,11 @@ _doctor_github_ssh() {
 # --- Signing-key registration is what makes commits show "Verified". The per-user
 # list is public, so the gh token needs no extra scope.
 _doctor_github_signing() {
-    if gh api users/darrenkuro/ssh_signing_keys --jq '.[].key' 2> /dev/null | grep -qF "$(cut -d' ' -f1,2 "$(_doctor_key_path)" 2> /dev/null)"; then
+    local _keys
+    _keys=$(_doctor_within 8 gh api users/darrenkuro/ssh_signing_keys --jq '.[].key' 2> /dev/null)
+    if [ $? -eq 124 ]; then
+        _warn "GitHub signing key registration: can't tell (no answer in 8s)"
+    elif printf '%s\n' "$_keys" | grep -qF "$(cut -d' ' -f1,2 "$(_doctor_key_path)" 2> /dev/null)"; then
         _done "GitHub signing key registered"
     elif _doctor_locked; then
         _warn "GitHub signing key registration: can't tell (keychain locked over ssh)"
@@ -365,10 +402,15 @@ _doctor_pushurl() {
 }
 
 # Personal server — the work profile never needs it. One ssh round trip of read-only
-# commands answers the login and the health checks.
+# commands answers the login and the health checks (the probe's own limits add up to 20 s).
 _doctor_hetzner() {
     local _hz
-    _hz=$(_doctor_server_probe | ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new hetzner sh -s 2> /dev/null)
+    _hz=$(_doctor_server_probe |
+        _doctor_within 15 ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new hetzner sh -s 2> /dev/null)
+    if [ $? -eq 124 ]; then
+        _warn "hetzner: can't tell (no answer in 15s)"
+        return 0
+    fi
     if ! printf '%s\n' "$_hz" | grep -qx ok; then
         _doctor_bad "hetzner ssh (deploy)" \
             "append $(_doctor_key_path) to deploy's ~/.ssh/authorized_keys on hetzner (from an already-authorized machine)"
@@ -585,7 +627,7 @@ _doctor_reboot() {
         return 0
     fi
     local _titles _boot _days
-    _titles=$(softwareupdate --list --no-scan 2> /dev/null |
+    _titles=$(_doctor_within 5 softwareupdate --list --no-scan 2> /dev/null |
         awk '/Action: restart/ { sub(/.*Title: /, ""); sub(/, Version:.*/, ""); printf "%s%s", sep, $0; sep = ", " }')
     [ -n "$_titles" ] && _warn "macOS update waiting for a restart: $_titles"
     _boot=$(sysctl -n kern.boottime 2> /dev/null | sed -n 's/^{ sec = \([0-9]*\).*/\1/p')
