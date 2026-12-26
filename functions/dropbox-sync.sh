@@ -29,7 +29,7 @@ _check_preamble || return 0
 # Line Tools' swiftc; a Nix derivation can't see Apple's frameworks, hence the lazy build.
 #
 # Example — compress a video, then free the disk once Dropbox has uploaded the result:
-#   vcompress movie.mp4 && dbx-cloud -w movie.x265crf28.mp4
+#   vcompress movie.mp4 && dbx-cloud -w movie.x265crf26.mp4
 
 _dbx_sync() {
     local src="$HM/functions/dropbox-sync.swift"

@@ -9,14 +9,14 @@ _check_preamble || return 0
 # self-verifies each output (duration match + clean tail decode).
 #
 # Tunables (env vars, same as the skill):
-#   CRF=28        quality — lower is better/bigger (x265 sweet spot 23-28)
+#   CRF=26        quality — lower is better/bigger (x265 sweet spot 23-28)
 #   HEIGHT=720    cap height, keep aspect, never upscale; HEIGHT=0 keeps source res
 #   CODEC=x265    x265 (HEVC) | av1 (smaller, slower, less compatible)
 #   PRESET=medium x265 preset name (slower = smaller)
 #
 # Examples:
 #   vcompress "movie.mp4"
-#   CRF=26 vcompress "clip.mp4"
+#   CRF=28 vcompress "clip.mp4"
 #   HEIGHT=0 vcompress "screencast.mp4"
 vcompress() {
     _help "$0" "$@" && return 0
