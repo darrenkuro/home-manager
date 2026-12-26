@@ -540,7 +540,7 @@ test_flags_callers() {
         upgrade "usage: upgrade [--dry-run]"
         backup "usage: backup [--dry-run]"
         anki-backup "usage: anki-backup [--dry-run]"
-        logbook-backup "usage: logbook-backup [--dry-run] [--keep]"
+        logbook-backup "usage: logbook-backup [--dry-run] [--keep] [--accept-smaller]"
     )
     local c err out
     mkdir -p "$SANDBOX/empty-bin"
@@ -655,7 +655,8 @@ logbook_env() {
     path=("$SANDBOX/$1/bin" $path)
     export LOGBOOK_DATA=$src TMPDIR=$SANDBOX/$1/tmp
     ssh() { print -r -- "${@[${@[(i)status-put]},-1]} <$(cat)>" >> "$calls"; return 1; }
-    sqlite3 "$src/logbook.db" 'pragma journal_mode = wal; create table t (x); insert into t values (1);' > /dev/null
+    sqlite3 "$src/logbook.db" 'pragma journal_mode = wal; create table t (x); insert into t values (1);
+        create table entries (x); insert into entries values (1); create table things (x); insert into things values (1);' > /dev/null
     sqlite3 "$src/corpus.db" 'create table c (x);'
     print f > "$src/files/f"
     touch -t 202601010000 "$src"/*.db "$src/files/f" "$src/files"
@@ -755,8 +756,30 @@ test_logbook_backup_fails() {
         /bin/rm -f "$dst/$late"
     done
     before=${old:t}
+    sqlite3 "$src/logbook.db" 'delete from entries;'
+    fails "no entries" logbook-backup
+    has "$(<$SANDBOX/lbf/out)" "logbook.db has no entries or no things"
+    sqlite3 "$src/logbook.db" 'insert into entries values (1);'
+    head -c 100000 /dev/urandom > "$old" # the last archive was far bigger
+    touch -t 202501010330 "$old"
+    fails "a shrunken db" logbook-backup
+    has "$(<$SANDBOX/lbf/out)" "less than half of ${old:t}"
     print 'not a database, only text that is long enough' > "$src/corpus.db"
     fails "a broken db" logbook-backup
+}
+
+# --accept-smaller takes an emptied or shrunken database on purpose
+test_logbook_backup_smaller() {
+    local src dst calls out
+    logbook_env lbs
+    head -c 100000 /dev/urandom > "$dst/logbook-2025-01-01-033000.tar.zst"
+    touch -t 202501010330 "$dst/logbook-2025-01-01-033000.tar.zst"
+    /bin/rm -f "$src/logbook.db"
+    : > "$src/logbook.db" # emptied: passes quick_check
+    logbook-backup > /dev/null 2>&1 && { print "an emptied db was archived"; exit 1; }
+    out=$(logbook-backup --accept-smaller) || { print -r -- "$out"; exit 1; }
+    has "$out" "done   : logbook-2"
+    has "$(logbook-backup)" "db     : unchanged since"
 }
 
 # 3 newest, then the last one of 2 earlier weeks; other names are never touched

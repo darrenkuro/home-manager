@@ -11,6 +11,10 @@ _check_preamble || return 0
 #   logbook-backup            back up what changed since the newest archive, prune
 #   logbook-backup --keep     the same, and mark the newest archives as kept
 #   logbook-backup --dry-run  (or -n) show what would be copied
+#   logbook-backup --accept-smaller
+#                             archive a database without entries or things, or one that packs
+#                             to under half of the last archive; both fail otherwise, so a
+#                             lost database never pushes the good archives out
 #
 # In _backup/claude/logbook:
 #   logbook-<day>-<time>.tar.zst    every *.db of the data folder; the newest 3 stay,
@@ -31,9 +35,10 @@ _check_preamble || return 0
 # ─────────────────────────────────────────────────────────────────────────────
 logbook-backup() {
     _help "$0" "$@" && return 0
-    local dry_run=false keep=false rc newest
-    _flags "logbook-backup [--dry-run] [--keep]" dry_run=--dry-run,-n keep=--keep -- "$@" || return
-    _logbook_backup "$dry_run" "$keep"
+    local dry_run=false keep=false smaller=false rc newest
+    _flags "logbook-backup [--dry-run] [--keep] [--accept-smaller]" dry_run=--dry-run,-n keep=--keep \
+        smaller=--accept-smaller -- "$@" || return
+    _logbook_backup "$dry_run" "$keep" "$smaller"
     rc=$?
     $dry_run && return "$rc"
     if [ "$rc" -eq 0 ]; then
@@ -70,9 +75,9 @@ _logbook_reference() {
     printf '%s\n' "$ref"
 }
 
-# _logbook_backup <dry_run> <keep>: the backup itself, true or false
+# _logbook_backup <dry_run> <keep> <smaller>: the backup itself, true or false
 _logbook_backup() {
-    local dry_run=$1 keep=$2
+    local dry_run=$1 keep=$2 smaller=$3 last=""
     local src="${LOGBOOK_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/logbook}"
     [ -f "$src/logbook.db" ] || src="${DEV:-$HOME/Documents/dev}/logbook/data"
     if [ ! -f "$src/logbook.db" ]; then
@@ -91,6 +96,7 @@ _logbook_backup() {
     if [ -n "$old" ]; then
         new=$(find "$src/" -maxdepth 1 \( -name '*.db' -o -name '*.db-wal' -size +0 \) -newer "$old") || return 1
     fi
+    $smaller || last=$old
     if [ -n "$new" ]; then
         db_out="logbook-$stamp.tar.zst"
         echo "db     : $src/*.db ($(du -h "$src/logbook.db" | cut -f1)) → $dst/$db_out"
@@ -129,7 +135,7 @@ _logbook_backup() {
             trap 'exit 130' INT TERM HUP
             umask 077 # private rows
             touch "$stage/started"
-            [ -z "$db_out" ] || _logbook_pack_db "$src" "$stage" "$dst/$db_out" || exit 1
+            [ -z "$db_out" ] || _logbook_pack_db "$src" "$stage" "$dst/$db_out" "$smaller" "$last" || exit 1
             [ -z "$files_out" ] || _logbook_pack_files "$src" "$stage" "$dst/$files_out" "${dirs[@]}" || exit 1
         ) || return 1
     fi
@@ -150,10 +156,10 @@ _logbook_backup() {
     find "$dst" -maxdepth 1 -name "logbook-files-$d.tgz" | _logbook_prune 1 1
 }
 
-# _logbook_pack_db <data dir> <stage dir> <archive>: a checked copy of every *.db, packed.
-# Built outside Dropbox, which therefore never sees the 2 GB copy.
+# _logbook_pack_db <data dir> <stage dir> <archive> <smaller> <last archive>: a checked copy of
+# every *.db, packed. Built outside Dropbox, which therefore never sees the 2 GB copy.
 _logbook_pack_db() {
-    local src=$1 stage=$2 out=$3 db name names=()
+    local src=$1 stage=$2 out=$3 smaller=$4 last=$5 db name names=()
     mkdir "$stage/db" || return 1
     while IFS= read -r db; do
         name=${db##*/}
@@ -168,8 +174,18 @@ _logbook_pack_db() {
         fi
         names+=("$name")
     done <<< "$(find "$src/" -maxdepth 1 -name '*.db')"
+    # an emptied database is a valid one, and rows deleted without a vacuum keep the size
+    if ! $smaller && [ "$(sqlite3 "$stage/db/logbook.db" \
+        'select exists (select 1 from entries) and exists (select 1 from things)' 2> /dev/null)" != 1 ]; then
+        echo "logbook-backup: logbook.db has no entries or no things; on purpose: --accept-smaller" >&2
+        return 1
+    fi
     tar --use-compress-program 'zstd -q -10 -T0' -cf "$stage/db.tar.zst" -C "$stage/db" "${names[@]}" || return 1
     zstd -q -t "$stage/db.tar.zst" || return 1
+    if [ -n "$last" ] && [ "$(($(/usr/bin/stat -f %z "$stage/db.tar.zst") * 2))" -lt "$(/usr/bin/stat -f %z "$last")" ]; then
+        echo "logbook-backup: the new archive is less than half of ${last##*/}; on purpose: --accept-smaller" >&2
+        return 1
+    fi
     _logbook_place "$stage" db.tar.zst "$out"
 }
 
