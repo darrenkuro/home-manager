@@ -56,6 +56,13 @@
                 ];
             }
             {
+                # Private keys (SSH, PEM, age) are used through ssh, never read
+                matcher = "Read|Edit|Write|Bash|Grep";
+                hooks = [
+                    { type = "command"; command = "~/.config/claude/hooks/protect-keys.sh"; }
+                ];
+            }
+            {
                 # Rebuilds (re/sure/switch) are manual-only — agents must ask
                 matcher = "Bash";
                 hooks = [
