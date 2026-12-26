@@ -41,7 +41,7 @@ nix-collect-garbage -d
 ### Module Organization
 
 - `modules/system/` — aliases, env vars, OS/machine-specific bits (linux-ft, tiling hotkeys, wallpaper)
-- `modules/apps/` — per-app config; `mdserve` and `netusage` keep their source in-repo (`modules/apps/<name>/`)
+- `modules/apps/` — per-app config; `mdserve` and `netusage` keep their source in-repo (`modules/apps/<name>/`); `logbook-backup.nix` is the one home-manager launchd agent (nightly, MacBook only, installed by `re`)
 - `modules/services/<name>/` — self-contained services:
   - `spec.nix` — shared facts (paths, port, package); imported by both halves
   - `darwin.nix` — system half: wrappers, launchd agents/daemons, BTM stub
