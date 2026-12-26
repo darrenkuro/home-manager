@@ -631,15 +631,17 @@ _doctor_disk() {
     fi
 }
 
-# --- Scheduled jobs: each com.darrenkuro.* agent the active nix-darwin generation declares
-# (modules/services/*/darwin.nix). Loaded, last exit 0, log written within twice its period
-# (StartInterval, else the coarsest StartCalendarInterval key). None here → no line.
-# -H: nix-darwin links LaunchAgents/ itself when it holds any agent.
+# --- Scheduled jobs: each com.darrenkuro.* agent the active nix-darwin generation
+# (modules/services/*/darwin.nix) or home-manager one (launchd.agents) declares. Loaded, last
+# exit 0, log written within twice its period (StartInterval, else the coarsest
+# StartCalendarInterval key). None here → no line. Arguments: the two folders, for the tests.
+# -H: both link LaunchAgents/ itself (nix-darwin when it holds any agent).
 _doctor_jobs() {
-    local _agents=/run/current-system/user/Library/LaunchAgents _plist _label _job _out _code _st _log _every _age
+    local _agents=${1:-/run/current-system/user/Library/LaunchAgents} \
+        _hm_agents=${2:-${XDG_STATE_HOME:-$HOME/.local/state}/home-manager/gcroots/current-home/LaunchAgents} \
+        _plist _label _job _out _code _st _log _every _age
     if [ ! -d "$_agents" ]; then
         _warn "scheduled jobs: can't tell (no $_agents)"
-        return
     fi
     while read -r _plist; do
         [ -n "$_plist" ] || continue
@@ -674,7 +676,7 @@ _doctor_jobs() {
         else
             _done "$_job ($_st, log $(_span "$_age") old, every $(_span "$_every"))"
         fi
-    done <<< "$(find -H "$_agents" -maxdepth 1 -name 'com.darrenkuro.*.plist' 2> /dev/null)"
+    done <<< "$(find -H "$_agents" "$_hm_agents" -maxdepth 1 -name 'com.darrenkuro.*.plist' 2> /dev/null)"
 }
 
 # --- Backups: flag the newest archive past 35 days (anki-backup runs by hand after a monthly

@@ -1214,6 +1214,32 @@ test_doctor_pushurl() {
     has "$out" "▲ push URLs: can't tell (fd not on PATH)"
 }
 
+# Agents of both nix-darwin and home-manager: a failed, unloaded or silent job is a problem
+test_doctor_jobs() {
+    mac_only # plutil, BSD stat
+    load_one doctor.sh
+    ((${+functions[doctor]})) || exit 77 # jq missing
+    local sys=$SANDBOX/jobs/sys store=$SANDBOX/jobs/store hm=$SANDBOX/jobs/hm log=$SANDBOX/jobs/j.log out code=0
+    mkdir -p "$sys" "$store"
+    ln -s "$store" "$hm" # home-manager's LaunchAgents is a link into the store
+    eq "$(hm_doc _doctor_jobs $sys $hm)" $'\nn=0' "no agents, no line"
+    print -r -- '<plist version="1.0"><dict><key>StandardOutPath</key><string>'$log'</string><key>StartCalendarInterval</key><array><dict><key>Hour</key><integer>3</integer></dict></array></dict></plist>' > "$store/com.darrenkuro.j.plist"
+    launchctl() { [[ $code == none ]] && return 1; print -r -- $'\tlast exit code = '$code; }
+    touch "$log"
+    has "$(hm_doc _doctor_jobs $sys $hm)" "● job j (exit 0, log 0m old, every 24h)"
+    code=1
+    out=$(hm_doc _doctor_jobs $sys $hm)
+    has "$out" "✗ job j: last exit 1"
+    has "$out" "n=1"
+    code=none
+    has "$(hm_doc _doctor_jobs $sys $hm)" "✗ job j: not loaded"
+    code="(never exited)" # stuck since its first start
+    touch -t 202601010000 "$log"
+    has "$(hm_doc _doctor_jobs $sys $hm)" "✗ job j: log last written"
+    code=0
+    has "$(hm_doc _doctor_jobs $SANDBOX/jobs/none $hm)" "✗ job j: log last written"
+}
+
 # A month after the last doctor audit (or never), a hint to run it; doctor audit resets it
 test_doctor_audit_age() {
     jq() { :; }
