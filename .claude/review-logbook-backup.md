@@ -20,7 +20,7 @@ Open:
 - 10: a killed run leaves its copy in `$TMPDIR`; a clock set back by less than a day can prune the new archive.
 - 11: `doctor` still counts a stray `.partial` and the old files as backups (the status size is fixed in `28329dd`).
 - 12: the `.md` and `.json` files at the top of the data folder are in no archive.
-- Everything under "Not checked" but the 2 GB run (scratch copy, 38 s, a writer committing throughout).
+- Everything under "Not checked" but the 2 GB run (scratch copy, under 40 s, with a writer committing).
 
 Commits reviewed: `e2265d9`, `90e07f1`, `56b2aa6`. All tests ran on invented databases under a fake
 `HOME` in scratch, a fake `ssh` in front (the status store was never reached), the built job wrapper
