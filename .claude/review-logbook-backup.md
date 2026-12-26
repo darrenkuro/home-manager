@@ -1,6 +1,26 @@
 # Review: nightly logbook-backup (2026-12-26)
 
-Status: review done, verdict PASS with follow-ups; nothing fixed here.
+Status: review done, verdict PASS with follow-ups. Fixed the same day, each with a test:
+
+| Finding | Commit    | Fix                                                                                         |
+| ------- | --------- | ------------------------------------------------------------------------------------------- |
+| 1       | `365354d` | `.backup` inside one read transaction: page-exact, and no restart when others commit        |
+| 2       | `c1099d1` | a future-dated newest archive fails the run, nothing pruned                                 |
+| 3       | `e5508a6` | fails without entries or things, or under half the last archive; `--accept-smaller`         |
+| 5       | `7fddd03` | `✗ never ran` once the installed plist is two periods old                                   |
+| 8       | `12a8185` | fails when the Dropbox backup folder is missing                                             |
+| 6, 9    | `28329dd` | own names only (empty files not checked); a db put back with an old mtime counts as changed |
+
+Open:
+
+- 4: shells opened before 2026-12-26 still hold the old function, which can delete `logbook-2026-12-25.db`. Darren:
+  close them after `re`, or rename the file to `keep-logbook-2026-12-25.db`.
+- 6, rest: an empty file with an archive's name is still trusted as the last archive.
+- 7: one extra archive after an app was killed with a WAL left. 9, rest: a removed db is not seen.
+- 10: a killed run leaves its copy in `$TMPDIR`; a clock set back by less than a day can prune the new archive.
+- 11: `doctor` still counts a stray `.partial` and the old files as backups (the status size is fixed in `28329dd`).
+- 12: the `.md` and `.json` files at the top of the data folder are in no archive.
+- Everything under "Not checked" but the 2 GB run (scratch copy, 38 s, a writer committing throughout).
 
 Commits reviewed: `e2265d9`, `90e07f1`, `56b2aa6`. All tests ran on invented databases under a fake
 `HOME` in scratch, a fake `ssh` in front (the status store was never reached), the built job wrapper
