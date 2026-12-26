@@ -694,6 +694,16 @@ test_logbook_backup() {
     out=$(logbook-backup) || { print -r -- "$out"; exit 1; }
     dbs=("$dst"/logbook-2*.tar.zst) tgz=("$dst"/logbook-files-*.tgz)
     eq "${#dbs} ${#tgz}" "2 1" "a new db archive only"
+    # a db restored with its old mtime counts, a foreign archive name does not
+    sleep 1.1
+    : > "$dst/logbook-20991105-033000.tar.zst"
+    sqlite3 "$src/history.db" 'create table h (x);' && touch -t 202601010000 "$src/history.db"
+    has "$(logbook-backup -n)" "→ $dst/logbook-2"
+    /bin/rm -f "$src/history.db" "$dst/logbook-20991105-033000.tar.zst"
+    # so does an attachments archive from before the times: nothing is written again
+    mv "$tgz[1]" "$dst/logbook-files-2026-01-02.tgz"
+    has "$(logbook-backup -n)" "files  : unchanged since logbook-files-2026-01-02.tgz"
+    mv "$dst/logbook-files-2026-01-02.tgz" "$tgz[1]"
     # --keep with nothing new renames the newest of each; the next run still knows them
     out=$(logbook-backup --keep) || { print -r -- "$out"; exit 1; }
     eq "$(print -r -- "$dst"/keep-*(:t))" "keep-${dbs[2]:t} keep-${tgz[1]:t}" "kept"

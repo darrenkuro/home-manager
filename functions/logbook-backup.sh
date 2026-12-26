@@ -3,6 +3,11 @@ INSTALL_PROFILE=(PERSONAL)
 REQUIRED_TOOLS=(sqlite3 tar)
 _check_preamble || return 0
 
+# find patterns. Only names with a time, as logbook-backup writes them, are ever pruned; the
+# attachments are also compared with an older archive that has just the day in its name
+typeset -g _LOGBOOK_DAY='[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' _LOGBOOK_TIME='[0-9][0-9][0-9][0-9][0-9][0-9]'
+typeset -g _LOGBOOK_DB="logbook-$_LOGBOOK_DAY-$_LOGBOOK_TIME.tar.zst" _LOGBOOK_FILES="logbook-files-$_LOGBOOK_DAY*.tgz"
+
 # ─────────────────────────────────────────────────────────────────────────────
 # logbook-backup — a consistent copy of Logbook's databases and its files to
 # Dropbox. Runs every night on the MacBook (modules/apps/logbook-backup.nix), by
@@ -42,8 +47,8 @@ logbook-backup() {
     rc=$?
     $dry_run && return "$rc"
     if [ "$rc" -eq 0 ]; then
-        newest=$(_logbook_newest 'logbook-[0-9]*.tar.zst')
-        _status_put logbook-backup ok 259200 "${newest##*/} $(du -h "$newest" | cut -f1)"
+        newest=$(_logbook_newest "$_LOGBOOK_DB")
+        _status_put logbook-backup ok 259200 "${newest##*/} $(/usr/bin/du -Ah "$newest" | cut -f1)"
     else
         _status_put logbook-backup fail 259200 "exit $rc"
     fi
@@ -95,11 +100,12 @@ _logbook_backup() {
     for d in files sources; do [ -d "$src/$d" ] && dirs+=("$d"); done
 
     # An archive carries the time its run started, so anything newer is not in it. An empty
-    # WAL only says somebody opened the db. A find that fails must not read as "unchanged".
-    old=$(_logbook_reference 'logbook-[0-9]*.tar.zst') || return 1
+    # WAL only says somebody opened the db; -newercm (change time) also sees a db put back with
+    # its old mtime. A find that fails must not read as "unchanged".
+    old=$(_logbook_reference "$_LOGBOOK_DB") || return 1
     new=yes
     if [ -n "$old" ]; then
-        new=$(find "$src/" -maxdepth 1 \( -name '*.db' -o -name '*.db-wal' -size +0 \) -newer "$old") || return 1
+        new=$(find "$src/" -maxdepth 1 \( -name '*.db' -o -name '*.db-wal' -size +0 \) -newercm "$old") || return 1
     fi
     $smaller || last=$old
     if [ -n "$new" ]; then
@@ -109,7 +115,7 @@ _logbook_backup() {
         echo "db     : unchanged since ${old##*/}"
     fi
     if [ ${#dirs[@]} -gt 0 ]; then
-        old=$(_logbook_reference 'logbook-files-[0-9]*.tgz') || return 1
+        old=$(_logbook_reference "$_LOGBOOK_FILES") || return 1
         new=yes
         if [ -n "$old" ]; then
             new=$(cd "$src" && find "${dirs[@]}" -newer "$old" -print -quit) || return 1
@@ -146,7 +152,7 @@ _logbook_backup() {
     fi
 
     if $keep; then
-        for d in 'logbook-[0-9]*.tar.zst' 'logbook-files-[0-9]*.tgz'; do
+        for d in "$_LOGBOOK_DB" "$_LOGBOOK_FILES"; do
             old=$(_logbook_newest "$d")
             case "${old##*/}" in
                 "" | keep-*) ;;
@@ -154,11 +160,8 @@ _logbook_backup() {
             esac
         done
     fi
-    # exactly the names this command writes, so a renamed or older archive is never a candidate
-    d='[0-9][0-9]'
-    d="$d$d-$d-$d-$d$d$d"
-    find "$dst" -maxdepth 1 -name "logbook-$d.tar.zst" | _logbook_prune 3 2
-    find "$dst" -maxdepth 1 -name "logbook-files-$d.tgz" | _logbook_prune 1 1
+    find "$dst" -maxdepth 1 -name "$_LOGBOOK_DB" | _logbook_prune 3 2
+    find "$dst" -maxdepth 1 -name "logbook-files-$_LOGBOOK_DAY-$_LOGBOOK_TIME.tgz" | _logbook_prune 1 1
 }
 
 # _logbook_pack_db <data dir> <stage dir> <archive> <smaller> <last archive>: a checked copy of
