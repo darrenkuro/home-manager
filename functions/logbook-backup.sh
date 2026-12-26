@@ -140,7 +140,9 @@ _logbook_pack_db() {
     mkdir "$stage/db" || return 1
     while IFS= read -r db; do
         name=${db##*/}
-        sqlite3 "$db" ".backup '$stage/db/$name'" || return 1
+        # the open read transaction pins one snapshot; without it .backup starts over at every
+        # commit of another process and may never end
+        sqlite3 "$db" 'begin' 'select count(*) from sqlite_master' ".backup '$stage/db/$name'" > /dev/null || return 1
         # the copy inherits WAL mode, and opening it would leave -wal/-shm files beside it: one self-contained file instead
         sqlite3 "$stage/db/$name" 'pragma journal_mode = delete' > /dev/null || return 1
         if [ "$(sqlite3 "$stage/db/$name" 'pragma quick_check')" != "ok" ]; then

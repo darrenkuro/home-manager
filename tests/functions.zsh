@@ -700,6 +700,28 @@ test_logbook_backup() {
     eq "$(print -r -- "$TMPDIR"/*(DN))" "" "the temp dir is empty again"
 }
 
+# A process that never stops writing does not hold the backup up: the copy is one snapshot
+test_logbook_backup_busy() {
+    local src dst calls out busy=$SANDBOX/lbw/busy
+    logbook_env lbw
+    sqlite3 "$src/logbook.db" 'create table big (x); with recursive r (i) as (select 1 union all select i + 1 from r where i < 20000)
+        insert into big select zeroblob(4000) from r;'
+    touch "$busy"
+    {
+        repeat 800; do # 8 s at most
+            [[ -e $busy ]] || break
+            print 'update t set x = x + 1;'
+            sleep 0.01
+        done | sqlite3 "$src/logbook.db"
+        /bin/rm -f "$busy"
+    } &
+    sleep 0.3
+    out=$(logbook-backup 2>&1) || { print -r -- "$out"; exit 1; }
+    [[ -e $busy ]] || { print "the backup only ended after the writer did"; exit 1; }
+    /bin/rm -f "$busy"
+    wait
+}
+
 # Every failure returns 1, is reported, and leaves the archives alone
 test_logbook_backup_fails() {
     local src dst calls out before
