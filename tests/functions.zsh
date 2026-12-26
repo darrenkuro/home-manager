@@ -540,7 +540,7 @@ test_flags_callers() {
         upgrade "usage: upgrade [--dry-run]"
         backup "usage: backup [--dry-run]"
         anki-backup "usage: anki-backup [--dry-run]"
-        logbook-backup "usage: logbook-backup [--dry-run]"
+        logbook-backup "usage: logbook-backup [--dry-run] [--keep]"
     )
     local c err out
     mkdir -p "$SANDBOX/empty-bin"
@@ -608,13 +608,12 @@ test_status_put() {
     eq "$(<$SANDBOX/ssh.args)" "" "work sends nothing"
 }
 
-# anki-backup and logbook-backup prune for real inside the sandbox: 2 of each kind stay;
-# a real run reports its result to the status store, a dry run or a usage error does not
-test_backup_prune() {
+# anki-backup prunes for real inside the sandbox: 2 stay; a real run reports its result
+# to the status store, a dry run or a usage error does not
+test_anki_backup() {
     mac_only
     load_one anki-backup.sh
-    load_one logbook-backup.sh
-    ((${+functions[anki-backup]} && ${+functions[logbook-backup]})) || exit 77 # rsync, sqlite3 or tar missing
+    ((${+functions[anki-backup]})) || exit 77 # rsync missing
     [[ $_BACKUP_ROOT == "$SANDBOX"/* && $_ANKI_PROFILE == "$SANDBOX"/* ]] || { print "guard: $_BACKUP_ROOT"; exit 99; }
     local dst=$_BACKUP_ROOT/anki out calls=$SANDBOX/ssh.calls
     ssh() { print -r -- "${@[${@[(i)status-put]},-1]} <$(cat)>" >> "$calls"; return 1; }
@@ -640,27 +639,112 @@ test_backup_prune() {
     has "$out" "pruned : backup-2026-01-02.colpkg"
     has "$out" "pruned : backup-2026-01-01.colpkg"
     eq "$(print -r -- "$dst"/*.colpkg(:t))" "backup-2026-01-03.colpkg backup-2026-01-05.colpkg" "anki keeps 2"
+}
 
-    local src=$SANDBOX/logbook-data ldst=$_BACKUP_ROOT/logbook
-    mkdir -p "$src/files" "$ldst"
-    sqlite3 "$src/logbook.db" 'create table t (x); insert into t values (1);'
+# logbook_env: logbook-backup on an invented database in its own backup folder, as $src and
+# $dst; zstd is a gzip stand-in, so the test does not depend on what is installed
+logbook_env() {
+    mac_only
+    load_one logbook-backup.sh
+    ((${+functions[logbook-backup]})) || exit 77 # sqlite3 or tar missing
+    _BACKUP_ROOT=$SANDBOX/$1/backup
+    src=$SANDBOX/$1/data dst=$_BACKUP_ROOT/logbook calls=$SANDBOX/$1/calls
+    mkdir -p "$src/files" "$dst" "$SANDBOX/$1/bin" "$SANDBOX/$1/tmp"
+    print -r -- $'#!/bin/sh\ncase "$*" in *-t*) shift 2; exec gzip -t < "$1" ;; esac\nexec gzip -c' > "$SANDBOX/$1/bin/zstd"
+    chmod +x "$SANDBOX/$1/bin/zstd"
+    path=("$SANDBOX/$1/bin" $path)
+    export LOGBOOK_DATA=$src TMPDIR=$SANDBOX/$1/tmp
+    ssh() { print -r -- "${@[${@[(i)status-put]},-1]} <$(cat)>" >> "$calls"; return 1; }
+    sqlite3 "$src/logbook.db" 'pragma journal_mode = wal; create table t (x); insert into t values (1);' > /dev/null
+    sqlite3 "$src/corpus.db" 'create table c (x);'
     print f > "$src/files/f"
-    for day in 01 02 03; do
-        print old > "$ldst/logbook-2020-01-$day.db"
-        print old > "$ldst/logbook-files-2020-01-$day.tgz"
-        touch -t 2020010${day#0}0000 "$ldst/logbook-2020-01-$day.db" "$ldst/logbook-files-2020-01-$day.tgz"
-    done
-    LOGBOOK_DATA=$SANDBOX/no-logbook DEV=$SANDBOX/no-dev logbook-backup > /dev/null 2>&1 && { print "no db, yet logbook-backup succeeded"; exit 1; }
-    eq "$(<$calls)" "status-put mac logbook-backup fail 3024000 - <exit 1>" "logbook failure reported"
+    touch -t 202601010000 "$src"/*.db "$src/files/f" "$src/files"
+}
+
+# Writes only what changed, reports every real run, leaves nothing in the temp dir
+test_logbook_backup() {
+    local src dst calls out d
+    logbook_env lb
+    out=$(logbook-backup -n) || { print -r -- "$out"; exit 1; }
+    eq "$(print -r -- "$dst"/*(DN:t))$(cat "$calls" 2> /dev/null)" "" "a dry run writes and reports nothing"
+    out=$(logbook-backup) || { print -r -- "$out"; exit 1; }
+    local -a dbs=("$dst"/logbook-2*.tar.zst(N)) tgz=("$dst"/logbook-files-*.tgz(N))
+    eq "${#dbs} ${#tgz} $(print -rl -- "$dst"/*(DN) | wc -l | tr -d ' ')" "1 1 2" "one archive of each, nothing else"
+    eq "$(/usr/bin/stat -f %Lp $dbs $tgz | paste -sd' ' -)" "600 600" "private"
+    has "$(<$calls)" "status-put mac logbook-backup ok 259200 - <${dbs[1]:t} "
+    d=$SANDBOX/lb/restored
+    mkdir "$d" && tar -xf "$dbs[1]" -C "$d"
+    eq "$(print -r -- "$d"/*(:t))" "corpus.db logbook.db" "every db is in it, no -wal or -shm"
+    eq "$(sqlite3 "$d/logbook.db" 'select x from t')" 1 "restored row"
+    # unchanged, then opened without a write (an empty WAL): nothing written, still reported
     : > "$calls"
-    out=$(LOGBOOK_DATA=$src logbook-backup -n) || { print -r -- "$out"; exit 1; }
-    eq "$(<$calls)" "" "logbook dry run reports nothing"
-    out=$(LOGBOOK_DATA=$src logbook-backup) || { print -r -- "$out"; exit 1; }
-    has "$(<$calls)" "status-put mac logbook-backup ok 3024000 - <logbook-$(date +%F).db "
-    has "$out" "pruned : logbook-2020-01-02.db"
-    has "$out" "pruned : logbook-files-2020-01-01.tgz"
-    local today=$(date +%F)
-    eq "$(print -r -- "$ldst"/logbook-*(:t))" "logbook-2020-01-03.db logbook-$today.db logbook-files-2020-01-03.tgz logbook-files-$today.tgz" "logbook keeps 2 of each"
+    : > "$src/logbook.db-wal"
+    out=$(logbook-backup) || { print -r -- "$out"; exit 1; }
+    has "$out" "db     : unchanged since ${dbs[1]:t}"
+    has "$out" "files  : unchanged since ${tgz[1]:t}"
+    eq "$(print -rl -- "$dst"/*(DN) | wc -l | tr -d ' ')" 2 "nothing written"
+    has "$(<$calls)" "status-put mac logbook-backup ok 259200 - <${dbs[1]:t} "
+    # a write that is still only in the WAL counts; the attachments stay as they are
+    sleep 1.1 # the archive names have one-second steps
+    print x > "$src/logbook.db-wal"
+    has "$(logbook-backup -n)" "→ $dst/logbook-2"
+    /bin/rm -f "$src/logbook.db-wal"
+    sqlite3 "$src/logbook.db" 'insert into t values (2);'
+    out=$(logbook-backup) || { print -r -- "$out"; exit 1; }
+    dbs=("$dst"/logbook-2*.tar.zst) tgz=("$dst"/logbook-files-*.tgz)
+    eq "${#dbs} ${#tgz}" "2 1" "a new db archive only"
+    # --keep with nothing new renames the newest of each; the next run still knows them
+    out=$(logbook-backup --keep) || { print -r -- "$out"; exit 1; }
+    eq "$(print -r -- "$dst"/keep-*(:t))" "keep-${dbs[2]:t} keep-${tgz[1]:t}" "kept"
+    has "$(logbook-backup)" "db     : unchanged since keep-${dbs[2]:t}"
+    eq "$(print -r -- "$TMPDIR"/*(DN))" "" "the temp dir is empty again"
+}
+
+# Every failure returns 1, is reported, and leaves the archives alone
+test_logbook_backup_fails() {
+    local src dst calls out before
+    logbook_env lbf
+    print old > "$dst/logbook-2025-01-01-033000.tar.zst"
+    touch -t 202501010330 "$dst/logbook-2025-01-01-033000.tar.zst"
+    before=$(print -r -- "$dst"/*(DN:t))
+    fails() {
+        : > "$calls"
+        "${@[2,-1]}" > "$SANDBOX/lbf/out" 2>&1 && { print "$1, yet logbook-backup succeeded"; exit 1; }
+        eq "$(<$calls)" "status-put mac logbook-backup fail 259200 - <exit 1>" "$1: reported"
+        eq "$(print -r -- "$dst"/*(DN:t))" "$before" "$1: archives untouched"
+        eq "$(print -r -- "$TMPDIR"/*(DN))" "" "$1: temp dir empty"
+    }
+    LOGBOOK_DATA=$SANDBOX/no-logbook DEV=$SANDBOX/no-dev fails "no db" logbook-backup
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin fails "no zstd" logbook-backup
+    has "$(<$SANDBOX/lbf/out)" "run: re"
+    find() { command find "$@"; [[ $* != *-newer* ]]; }
+    fails "unreadable data folder" logbook-backup
+    unfunction find
+    print 'not a database, only text that is long enough' > "$src/corpus.db"
+    fails "a broken db" logbook-backup
+}
+
+# 3 newest, then the last one of 2 earlier weeks; other names are never touched
+test_logbook_prune() {
+    local src dst calls out d
+    logbook_env lbp
+    # a Saturday back to a Monday four weeks earlier, two of them on one day
+    for d in 12-26-033000 12-25-220000 12-25-033000 12-24-033000 12-21-033000 12-20-033000 12-19-033000 \
+        12-13-033000 12-12-033000 12-01-033000; do
+        print x > "$dst/logbook-2026-$d.tar.zst"
+        print x > "$dst/logbook-files-2026-$d.tgz"
+    done
+    local -a others=(files-20261220T153100Z.tgz keep-logbook-2026-01-01-033000.tar.zst logbook-2026-12-23.db logbook-2026-12-25.db
+        logbook-20261220T153100Z.db logbook-files-2026-12-23.tgz logbook-files-2026-12-25.tgz)
+    for d in $others; do print x > "$dst/$d"; done
+    touch -t 203001010000 "$dst"/* # newer than the data: nothing to copy, only to prune
+    out=$(logbook-backup) || { print -r -- "$out"; exit 1; }
+    eq "$(print -rl -- "$dst"/logbook-2026-12-??-*(:t) | paste -sd' ' -)" \
+        "logbook-2026-12-13-033000.tar.zst logbook-2026-12-20-033000.tar.zst logbook-2026-12-25-033000.tar.zst logbook-2026-12-25-220000.tar.zst logbook-2026-12-26-033000.tar.zst" "db archives"
+    eq "$(print -r -- "$dst"/logbook-files-2026-12-??-*(:t))" \
+        "logbook-files-2026-12-20-033000.tgz logbook-files-2026-12-26-033000.tgz" "file archives"
+    for d in $others; do [[ -f $dst/$d ]] || { print "pruned $d"; exit 1; }; done
+    has "$out" "pruned : logbook-2026-12-24-033000.tar.zst"
 }
 
 # With no Anki backup anywhere, neither command picks a file from the cwd

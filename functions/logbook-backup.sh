@@ -4,12 +4,22 @@ REQUIRED_TOOLS=(sqlite3 tar)
 _check_preamble || return 0
 
 # ─────────────────────────────────────────────────────────────────────────────
-# logbook-backup — a consistent copy of Logbook's database plus its files to
-# Dropbox. Run by hand, or through `backup` with the others; nothing is scheduled.
+# logbook-backup — a consistent copy of Logbook's databases and its files to
+# Dropbox. Runs every night on the MacBook (modules/apps/logbook-backup.nix), by
+# hand, or through `backup` with the others. Nothing changed: nothing is written.
 #
-#   logbook-backup            .backup the db, tar files/ + sources/, keep the
-#                             latest 2 of each in Dropbox
+#   logbook-backup            back up what changed since the newest archive, prune
+#   logbook-backup --keep     the same, and mark the newest archives as kept
 #   logbook-backup --dry-run  (or -n) show what would be copied
+#
+# In _backup/claude/logbook:
+#   logbook-<day>-<time>.tar.zst    every *.db of the data folder; the newest 3 stay,
+#                                   plus the last one of each of 2 earlier weeks
+#   logbook-files-<day>-<time>.tgz  files/ + sources/; the newest stays, plus the
+#                                   last one of an earlier week
+# Any other name is never pruned: keep-* (what --keep renames to; by hand works
+# too), and the names without a time from before 2026-12-26.
+# Restore: tar -xf <archive> into an empty folder, with zstd on PATH.
 #
 # Why `.backup` and not cp: the db runs in WAL mode, so a copied file can miss
 # committed pages still in logbook.db-wal; SQLite's online backup is consistent
@@ -17,27 +27,35 @@ _check_preamble || return 0
 # (setup-cleanup Area G), else the old in-checkout $DEV/logbook/data.
 # Ad-hoc pre-migration snapshots stay at the _backup/claude root (another kind).
 # A real run reports ok or fail to the Hetzner status store (_status_put, stale
-# after 35 days, the age doctor flags).
+# after 3 days: the job runs nightly).
 # ─────────────────────────────────────────────────────────────────────────────
 logbook-backup() {
     _help "$0" "$@" && return 0
-    local dry_run=false rc newest
-    _flags "logbook-backup [--dry-run]" dry_run=--dry-run,-n -- "$@" || return
-    _logbook_backup "$dry_run"
+    local dry_run=false keep=false rc newest
+    _flags "logbook-backup [--dry-run] [--keep]" dry_run=--dry-run,-n keep=--keep -- "$@" || return
+    _logbook_backup "$dry_run" "$keep"
     rc=$?
     $dry_run && return "$rc"
     if [ "$rc" -eq 0 ]; then
-        newest=$(command ls -t -- "$_BACKUP_ROOT/logbook"/logbook-[0-9]*.db | head -1)
-        _status_put logbook-backup ok 3024000 "${newest##*/} $(du -h "$newest" | cut -f1)"
+        newest=$(_logbook_newest 'logbook-[0-9]*.tar.zst')
+        _status_put logbook-backup ok 259200 "${newest##*/} $(du -h "$newest" | cut -f1)"
     else
-        _status_put logbook-backup fail 3024000 "exit $rc"
+        _status_put logbook-backup fail 259200 "exit $rc"
     fi
     return "$rc"
 }
 
-# _logbook_backup <dry_run>: the copy itself, true or false
+# _logbook_newest <pattern>: the newest archive of that name pattern, kept ones
+# included, by the day and time in its name; nothing when there is none
+_logbook_newest() {
+    [ -d "$_BACKUP_ROOT/logbook" ] || return 0
+    find "$_BACKUP_ROOT/logbook" -maxdepth 1 \( -name "$1" -o -name "keep-$1" \) |
+        awk -F/ '{ n = $NF; sub(/^keep-/, "", n); print n "\t" $0 }' | LC_ALL=C sort | tail -1 | cut -f2-
+}
+
+# _logbook_backup <dry_run> <keep>: the backup itself, true or false
 _logbook_backup() {
-    local dry_run=$1
+    local dry_run=$1 keep=$2
     local src="${LOGBOOK_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/logbook}"
     [ -f "$src/logbook.db" ] || src="${DEV:-$HOME/Documents/dev}/logbook/data"
     if [ ! -f "$src/logbook.db" ]; then
@@ -45,32 +63,130 @@ _logbook_backup() {
         return 1
     fi
     local dst="$_BACKUP_ROOT/logbook"
-    local day dirs=() d
-    day=$(date +%F)
+    local stamp old new dirs=() d db_out="" files_out="" stage
+    stamp=$(date +%F-%H%M%S)
     for d in files sources; do [ -d "$src/$d" ] && dirs+=("$d"); done
-    echo "db     : $src/logbook.db ($(du -h "$src/logbook.db" | cut -f1)) → $dst/logbook-$day.db"
-    echo "files  : ${dirs[*]:-none} → $dst/logbook-files-$day.tgz"
+
+    # An archive carries the time its run started, so anything newer is not in it. An empty
+    # WAL only says somebody opened the db. A find that fails must not read as "unchanged".
+    old=$(_logbook_newest 'logbook-[0-9]*.tar.zst')
+    new=yes
+    if [ -n "$old" ]; then
+        new=$(find "$src/" -maxdepth 1 \( -name '*.db' -o -name '*.db-wal' -size +0 \) -newer "$old") || return 1
+    fi
+    if [ -n "$new" ]; then
+        db_out="logbook-$stamp.tar.zst"
+        echo "db     : $src/*.db ($(du -h "$src/logbook.db" | cut -f1)) → $dst/$db_out"
+    else
+        echo "db     : unchanged since ${old##*/}"
+    fi
+    if [ ${#dirs[@]} -gt 0 ]; then
+        old=$(_logbook_newest 'logbook-files-[0-9]*.tgz')
+        new=yes
+        if [ -n "$old" ]; then
+            new=$(cd "$src" && find "${dirs[@]}" -newer "$old" -print -quit) || return 1
+        fi
+        if [ -n "$new" ]; then
+            files_out="logbook-files-$stamp.tgz"
+            echo "files  : ${dirs[*]} → $dst/$files_out"
+        else
+            echo "files  : unchanged since ${old##*/}"
+        fi
+    else
+        echo "files  : none"
+    fi
     if $dry_run; then
         echo "(dry run, nothing copied)"
         return 0
     fi
-    mkdir -p "$dst"
-    # write beside the target, then rename: Dropbox never uploads a half-written file
-    sqlite3 "$src/logbook.db" ".backup '$dst/.logbook-$day.db.partial'" || return 1
-    # the copy inherits WAL mode, and opening it would leave -wal/-shm files beside it: one self-contained file instead
-    sqlite3 "$dst/.logbook-$day.db.partial" 'pragma journal_mode = delete' > /dev/null || return 1
-    /bin/rm -f "$dst/.logbook-$day.db.partial-wal" "$dst/.logbook-$day.db.partial-shm" # empty once out of WAL mode
-    if [ "$(sqlite3 "$dst/.logbook-$day.db.partial" 'pragma quick_check')" != "ok" ]; then
-        echo "logbook-backup: the copy failed quick_check; kept as $dst/.logbook-$day.db.partial" >&2
+    if [ -n "$db_out" ] && ! command -v zstd > /dev/null 2>&1; then
+        echo "logbook-backup: zstd is not on PATH; it comes with the next rebuild (run: re)" >&2
         return 1
     fi
-    mv -f "$dst/.logbook-$day.db.partial" "$dst/logbook-$day.db"
-    if [ ${#dirs[@]} -gt 0 ]; then
-        tar -czf "$dst/.logbook-files-$day.tgz.partial" -C "$src" "${dirs[@]}" || return 1
-        mv -f "$dst/.logbook-files-$day.tgz.partial" "$dst/logbook-files-$day.tgz"
+
+    mkdir -p "$dst" || return 1
+    if [ -n "$db_out$files_out" ]; then
+        stage=$(mktemp -d "${TMPDIR:-/tmp}/logbook-backup.XXXXXX") || return 1
+        (
+            trap '/bin/rm -rf -- "$stage"' EXIT
+            trap 'exit 130' INT TERM HUP
+            umask 077 # private rows
+            touch "$stage/started"
+            [ -z "$db_out" ] || _logbook_pack_db "$src" "$stage" "$dst/$db_out" || exit 1
+            [ -z "$files_out" ] || _logbook_pack_files "$src" "$stage" "$dst/$files_out" "${dirs[@]}" || exit 1
+        ) || return 1
     fi
-    # keep the latest 2 of each kind (retention D2 of the setup cleanup)
-    _keep_latest 2 "$dst"/logbook-[0-9]*.db
-    [ ${#dirs[@]} -gt 0 ] && _keep_latest 2 "$dst"/logbook-files-*.tgz
-    echo "done   : $(du -h "$dst/logbook-$day.db" | cut -f1) db$([ ${#dirs[@]} -gt 0 ] && echo ", $(du -h "$dst/logbook-files-$day.tgz" | cut -f1) files")"
+
+    if $keep; then
+        for d in 'logbook-[0-9]*.tar.zst' 'logbook-files-[0-9]*.tgz'; do
+            old=$(_logbook_newest "$d")
+            case "${old##*/}" in
+                "" | keep-*) ;;
+                *) mv -n -- "$old" "$dst/keep-${old##*/}" && echo "kept   : keep-${old##*/}" || return 1 ;;
+            esac
+        done
+    fi
+    # exactly the names this command writes, so a renamed or older archive is never a candidate
+    d='[0-9][0-9]'
+    d="$d$d-$d-$d-$d$d$d"
+    find "$dst" -maxdepth 1 -name "logbook-$d.tar.zst" | _logbook_prune 3 2
+    find "$dst" -maxdepth 1 -name "logbook-files-$d.tgz" | _logbook_prune 1 1
+}
+
+# _logbook_pack_db <data dir> <stage dir> <archive>: a checked copy of every *.db, packed.
+# Built outside Dropbox, which therefore never sees the 2 GB copy.
+_logbook_pack_db() {
+    local src=$1 stage=$2 out=$3 db name names=()
+    mkdir "$stage/db" || return 1
+    while IFS= read -r db; do
+        name=${db##*/}
+        sqlite3 "$db" ".backup '$stage/db/$name'" || return 1
+        # the copy inherits WAL mode, and opening it would leave -wal/-shm files beside it: one self-contained file instead
+        sqlite3 "$stage/db/$name" 'pragma journal_mode = delete' > /dev/null || return 1
+        if [ "$(sqlite3 "$stage/db/$name" 'pragma quick_check')" != "ok" ]; then
+            echo "logbook-backup: the copy of $name failed quick_check" >&2
+            return 1
+        fi
+        names+=("$name")
+    done <<< "$(find "$src/" -maxdepth 1 -name '*.db')"
+    tar --use-compress-program 'zstd -q -10 -T0' -cf "$stage/db.tar.zst" -C "$stage/db" "${names[@]}" || return 1
+    zstd -q -t "$stage/db.tar.zst" || return 1
+    _logbook_place "$stage" db.tar.zst "$out"
+}
+
+# _logbook_pack_files <data dir> <stage dir> <archive> <folder>…
+_logbook_pack_files() {
+    local src=$1 stage=$2 out=$3
+    shift 3
+    tar -czf "$stage/files.tgz" -C "$src" "$@" || return 1
+    _logbook_place "$stage" files.tgz "$out"
+}
+
+# _logbook_place <stage dir> <name> <archive>: date it at the start of the run, then move it in
+# under a hidden name and rename, so a half-written file never has an archive's name
+_logbook_place() {
+    local part="${3%/*}/.${3##*/}.partial"
+    touch -r "$1/started" "$1/$2" && mv -f "$1/$2" "$part" && mv -n "$part" "$3" || return 1
+    echo "done   : ${3##*/} ($(du -h "$3" | cut -f1))"
+}
+
+# _logbook_prune <recent> <weeks>: of the archives named on stdin, keep the <recent> newest and
+# the newest one of each of <weeks> earlier weeks; delete the rest with /bin/rm (rm is aliased
+# to trash). A name without a readable day stays.
+_logbook_prune() {
+    local recent=$1 weeks=$2 seen=" " file day week
+    LC_ALL=C sort -r | while IFS= read -r file; do
+        day=${file##*/logbook-}
+        day=${day#files-}
+        week=$(/bin/date -j -f %Y-%m-%d "${day:0:10}" +%G-%V 2> /dev/null) || continue
+        if [ "$recent" -gt 0 ]; then
+            recent=$((recent - 1))
+        elif [ "$weeks" -gt 0 ] && [ "${seen#* "$week" }" = "$seen" ]; then
+            weeks=$((weeks - 1))
+        else
+            /bin/rm -f -- "$file" && echo "pruned : ${file##*/}"
+            continue
+        fi
+        seen="$seen$week "
+    done
 }

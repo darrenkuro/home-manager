@@ -4,7 +4,7 @@ _check_preamble || return 0
 
 # ─────────────────────────────────────────────────────────────────────────────
 # backup — run every backup at once, like `tidy` / `upgrade` for their halves.
-# Run by hand (a monthly reminder says so); nothing is scheduled.
+# Run by hand (a monthly reminder says so); only logbook-backup also runs nightly.
 #
 #   backup            run each part in order, keep going after a failure
 #   backup --dry-run  (or -n) pass --dry-run to every part

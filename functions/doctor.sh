@@ -677,11 +677,12 @@ _doctor_jobs() {
     done <<< "$(find -H "$_agents" -maxdepth 1 -name 'com.darrenkuro.*.plist' 2> /dev/null)"
 }
 
-# --- Backups run by hand (monthly reminder): flag the newest archive past 35 days.
+# --- Backups: flag the newest archive past 35 days (anki-backup runs by hand after a monthly
+# reminder; the nightly logbook-backup writes only after a change, _doctor_jobs watches the job).
 # anki-backup copies with cp -p, so its mtime is when Anki wrote the backup.
 _doctor_backups() {
     local _bk_kind _dir _newest _days _bk="" _bkbad=() _fixes=()
-    for _bk_kind in "anki backup-*.colpkg" "logbook logbook-[0-9]*.db"; do
+    for _bk_kind in "anki backup-*.colpkg" "logbook *logbook-[0-9]*"; do
         _dir="$_BACKUP_ROOT/${_bk_kind%% *}"
         if [ ! -d "$_dir" ]; then
             _warn "${_bk_kind%% *}-backup: can't tell (no $(_tildify "$_dir"); Dropbox not synced?)"
