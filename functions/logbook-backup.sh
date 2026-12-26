@@ -53,6 +53,23 @@ _logbook_newest() {
         awk -F/ '{ n = $NF; sub(/^keep-/, "", n); print n "\t" $0 }' | LC_ALL=C sort | tail -1 | cut -f2-
 }
 
+# _logbook_reference <pattern>: the newest archive, to compare the data with. One dated in the
+# future (the clock was wrong) would hide every change until that day: an error instead. Names
+# are in local time, so a day of slack there for a trip across time zones.
+_logbook_reference() {
+    local ref day
+    ref=$(_logbook_newest "$1")
+    [ -n "$ref" ] || return 0
+    day=${ref##*/}
+    day=${day##*logbook-}
+    day=${day#files-}
+    if [ "$(/usr/bin/stat -f %m "$ref")" -gt "$(($(date +%s) + 60))" ] || [[ "${day:0:10}" > "$(/bin/date -v+1d +%F)" ]]; then
+        echo "logbook-backup: ${ref##*/} is dated in the future; check the clock, then move that archive away" >&2
+        return 1
+    fi
+    printf '%s\n' "$ref"
+}
+
 # _logbook_backup <dry_run> <keep>: the backup itself, true or false
 _logbook_backup() {
     local dry_run=$1 keep=$2
@@ -69,7 +86,7 @@ _logbook_backup() {
 
     # An archive carries the time its run started, so anything newer is not in it. An empty
     # WAL only says somebody opened the db. A find that fails must not read as "unchanged".
-    old=$(_logbook_newest 'logbook-[0-9]*.tar.zst')
+    old=$(_logbook_reference 'logbook-[0-9]*.tar.zst') || return 1
     new=yes
     if [ -n "$old" ]; then
         new=$(find "$src/" -maxdepth 1 \( -name '*.db' -o -name '*.db-wal' -size +0 \) -newer "$old") || return 1
@@ -81,7 +98,7 @@ _logbook_backup() {
         echo "db     : unchanged since ${old##*/}"
     fi
     if [ ${#dirs[@]} -gt 0 ]; then
-        old=$(_logbook_newest 'logbook-files-[0-9]*.tgz')
+        old=$(_logbook_reference 'logbook-files-[0-9]*.tgz') || return 1
         new=yes
         if [ -n "$old" ]; then
             new=$(cd "$src" && find "${dirs[@]}" -newer "$old" -print -quit) || return 1

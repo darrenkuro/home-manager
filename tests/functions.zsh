@@ -742,6 +742,19 @@ test_logbook_backup_fails() {
     find() { command find "$@"; [[ $* != *-newer* ]]; }
     fails "unreadable data folder" logbook-backup
     unfunction find
+    local old=$dst/logbook-2025-01-01-033000.tar.zst late
+    touch -t 203001010000 "$old"
+    fails "an archive with a future mtime" logbook-backup
+    has "$(<$SANDBOX/lbf/out)" "${old:t} is dated in the future"
+    touch -t 202501010330 "$old"
+    for late in logbook-2099-01-01-033000.tar.zst logbook-files-2099-01-01-033000.tgz; do
+        touch -t 202501010330 "$dst/$late"
+        before=$(print -r -- "$dst"/*(DN:t))
+        fails "a future name" logbook-backup
+        has "$(<$SANDBOX/lbf/out)" "$late is dated in the future"
+        /bin/rm -f "$dst/$late"
+    done
+    before=${old:t}
     print 'not a database, only text that is long enough' > "$src/corpus.db"
     fails "a broken db" logbook-backup
 }
@@ -759,7 +772,7 @@ test_logbook_prune() {
     local -a others=(files-20261220T153100Z.tgz keep-logbook-2026-01-01-033000.tar.zst logbook-2026-12-23.db logbook-2026-12-25.db
         logbook-20261220T153100Z.db logbook-files-2026-12-23.tgz logbook-files-2026-12-25.tgz)
     for d in $others; do print x > "$dst/$d"; done
-    touch -t 203001010000 "$dst"/* # newer than the data: nothing to copy, only to prune
+    touch "$dst"/* # newer than the data: nothing to copy, only to prune
     out=$(logbook-backup) || { print -r -- "$out"; exit 1; }
     eq "$(print -rl -- "$dst"/logbook-2026-12-??-*(:t) | paste -sd' ' -)" \
         "logbook-2026-12-13-033000.tar.zst logbook-2026-12-20-033000.tar.zst logbook-2026-12-25-033000.tar.zst logbook-2026-12-25-220000.tar.zst logbook-2026-12-26-033000.tar.zst" "db archives"
