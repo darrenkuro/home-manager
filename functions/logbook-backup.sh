@@ -84,6 +84,11 @@ _logbook_backup() {
         echo "logbook-backup: no logbook.db in \$LOGBOOK_DATA, ~/.local/share/logbook or \$DEV/logbook/data" >&2
         return 1
     fi
+    # made here, it would be a local folder that Dropbox never uploads
+    if [ ! -d "$_BACKUP_ROOT" ]; then
+        echo "logbook-backup: no $_BACKUP_ROOT; is Dropbox running and linked?" >&2
+        return 1
+    fi
     local dst="$_BACKUP_ROOT/logbook"
     local stamp old new dirs=() d db_out="" files_out="" stage
     stamp=$(date +%F-%H%M%S)

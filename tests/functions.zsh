@@ -764,6 +764,12 @@ test_logbook_backup_fails() {
     touch -t 202501010330 "$old"
     fails "a shrunken db" logbook-backup
     has "$(<$SANDBOX/lbf/out)" "less than half of ${old:t}"
+    mv "$_BACKUP_ROOT" "$_BACKUP_ROOT.away"
+    before=
+    fails "no backup folder" logbook-backup
+    [[ -e $_BACKUP_ROOT ]] && { print "the backup folder was made locally"; exit 1; }
+    mv "$_BACKUP_ROOT.away" "$_BACKUP_ROOT"
+    before=${old:t}
     print 'not a database, only text that is long enough' > "$src/corpus.db"
     fails "a broken db" logbook-backup
 }
