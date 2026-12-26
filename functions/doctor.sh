@@ -669,7 +669,15 @@ _doctor_jobs() {
         elif [ -z "$_every" ] || [ -z "$_log" ]; then
             _done "$_job (loaded, $_st)"
         elif [ -z "$_age" ]; then
-            _warn "$_job: can't tell (no log at $(_tildify "$_log"))"
+            # never ran: the installed plist says since when (written when it is added or changed)
+            _age=$(/usr/bin/stat -f %m "$HOME/Library/LaunchAgents/$_label.plist" 2> /dev/null)
+            [ -n "$_age" ] && _age=$(($(date +%s) - _age))
+            if [ "${_age:-0}" -gt $((2 * _every)) ]; then
+                _doctor_bad "$_job: never ran, installed $(_span "$_age") ago (runs every $(_span "$_every"))" \
+                    "run: launchctl kickstart gui/\$UID/$_label"
+            else
+                _warn "$_job: no log yet at $(_tildify "$_log")"
+            fi
         elif [ "$_age" -gt $((2 * _every)) ]; then
             _doctor_bad "$_job: log last written $(_span "$_age") ago (runs every $(_span "$_every"))" \
                 "read: launchctl print gui/\$UID/$_label; tail $(_tildify "$_log")"

@@ -1296,6 +1296,15 @@ test_doctor_jobs() {
     has "$(hm_doc _doctor_jobs $sys $hm)" "✗ job j: log last written"
     code=0
     has "$(hm_doc _doctor_jobs $SANDBOX/jobs/none $hm)" "✗ job j: log last written"
+    # no log at all: a hint at first, a problem once the installed plist is two periods old
+    /bin/rm -f "$log"
+    local plist=$HOME/Library/LaunchAgents/com.darrenkuro.j.plist
+    mkdir -p "${plist:h}" && touch "$plist"
+    has "$(hm_doc _doctor_jobs $sys $hm)" "▲ job j: no log yet"
+    touch -t 202601010000 "$plist"
+    out=$(hm_doc _doctor_jobs $sys $hm)
+    has "$out" "✗ job j: never ran, installed "
+    has "$out" "n=1"
 }
 
 # A month after the last doctor audit (or never), a hint to run it; doctor audit resets it
