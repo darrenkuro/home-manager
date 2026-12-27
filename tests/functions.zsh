@@ -528,11 +528,11 @@ test_flags() {
     eq "$err" "_flags: nope is not declared by the caller" "undeclared variable message"
 }
 
-# The six callers of _flags keep their usage line and exit 2, before any side effect
+# The seven callers of _flags keep their usage line and exit 2, before any side effect
 test_flags_callers() {
     stub_tools
     local f
-    for f in tidy archive upgrade backup anki-backup logbook-backup; do load_one $f.sh; done
+    for f in tidy archive upgrade backup anki-backup logbook-backup biome-archive; do load_one $f.sh; done
     for f in $(required_tools); do unfunction $f 2> /dev/null; done
     local -A want=(
         tidy "usage: tidy [--dry-run] [--ds-store]"
@@ -541,6 +541,7 @@ test_flags_callers() {
         backup "usage: backup [--dry-run]"
         anki-backup "usage: anki-backup [--dry-run]"
         logbook-backup "usage: logbook-backup [--dry-run] [--keep] [--accept-smaller]"
+        biome-archive "usage: biome-archive [--dry-run] [--force]"
     )
     local c err out
     mkdir -p "$SANDBOX/empty-bin"
@@ -641,35 +642,82 @@ test_anki_backup() {
     eq "$(print -r -- "$dst"/*.colpkg(:t))" "backup-2026-01-03.colpkg backup-2026-01-05.colpkg" "anki keeps 2"
 }
 
-# biome-archive: the snapshot script's folder, size, days and next date in one line; a failure is one too
+# biome-archive on invented copies: each part by its own date, --force, --dry-run, one closing line
 test_biome_archive() {
     mac_only # BSD date
     load_one biome-archive.sh
     ((${+functions[biome-archive]})) || exit 77 # python3 missing
-    export CLAUDE_CONFIG_DIR=$SANDBOX/ba/claude INTAKE=$SANDBOX/ba/intake
-    local script=$CLAUDE_CONFIG_DIR/skills/mac-activity/scripts/snapshot-biome.sh out
-    out=$(biome-archive 2>&1) && { print "no script, yet it succeeded"; exit 1; }
-    has "$out" "biome-archive: no $script"
-    mkdir -p "${script:h}" "$INTAKE/biome/S"
-    print -r -- $'#!/bin/sh\necho "$INTAKE/biome/S"; du -sh "$INTAKE/biome/S"/*' > "$script"
-    chmod +x "$script"
-    local head=$'stream\tside\tfiles\ttombstone_files\trecords\tfirst_utc\tlast_utc' m=$INTAKE/biome/S/manifest.tsv
-    print -r -- "$head"$'\nOther\tlocal\t1\t0\t1\t2001-01-01T00:00:00+00:00\t2030-01-01T00:00:00+00:00
+    export CLAUDE_CONFIG_DIR=$SANDBOX/ba/claude INTAKE=$SANDBOX/ba/intake RAN=$SANDBOX/ba/ran
+    local dir=$CLAUDE_CONFIG_DIR/skills/mac-activity/scripts out new=$(date -u +%Y%m%dT%H%M%SZ) old=$(date -u -v-8d +%Y%m%dT%H%M%SZ)
+    local biome=$'stream\tside\tfiles\ttombstone_files\trecords\tfirst_utc\tlast_utc
+Other\tlocal\t1\t0\t1\t2001-01-01T00:00:00+00:00\t2030-01-01T00:00:00+00:00
 App.InFocus\tlocal\t1\t0\t2\t2026-11-29T10:00:00+00:00\t2026-12-27T00:28:17+00:00
 App.InFocus\tremote\t1\t0\t2\t2026-11-28T10:00:00+00:00\t2026-12-26T00:28:17+00:00
-App.WebUsage\tlocal\t1\t0\t0\tNone\tNone' > "$m"
+App.WebUsage\tlocal\t1\t0\t0\tNone\tNone'
+    local browsers=$'browser\tprofile\tvisits\tfirst_utc\tlast_utc\tpath
+brave\tDefault\t2\t2026-09-28T10:00:00+00:00\t2026-12-26T00:28:17+00:00\tx/History
+safari\tdefault\t0\tNone\tNone\tx/History.db'
+    # copy <part> <name> <manifest>: a finished copy
+    copy() {
+        mkdir -p "$INTAKE/$1/$2"
+        print -r -- "$3" > "$INTAKE/$1/$2/manifest.tsv"
+        print -r -- "0  manifest.tsv" > "$INTAKE/$1/$2/SHA256SUMS"
+    }
+    mkdir -p "$INTAKE" "$dir"
+    : > "$RAN"
+    out=$(biome-archive 2>&1) && { print "no scripts, yet it succeeded"; exit 1; }
+    has "$out" "biome-archive: no $dir/snapshot-biome.sh"
+    # the stand-ins make a copy named MADE from the manifest beside them
+    local part script
+    for part script in biome snapshot-biome.sh browsers snapshot-browsers.py; do
+        print -r -- "${(P)part}" > "$SANDBOX/ba/$part.tsv"
+        print -r -- '#!/bin/sh
+echo '$part' >> "$RAN"
+d=$INTAKE/'$part'/MADE; mkdir -p "$d"; cp "$INTAKE/../'$part'.tsv" "$d/manifest.tsv"; echo "$d"; du -sh "$d"/*' > "$dir/$script"
+        chmod +x "$dir/$script"
+    done
+    eq "$(biome-archive -n)" "biome: would be copied; browsers: would be copied" "dry run"
+    eq "$(<$RAN)$(print -r -- "$INTAKE"/*(N))" "" "a dry run copies nothing"
     out=$(biome-archive) || { print -r -- "$out"; exit 1; }
-    has "${out##*$'\n'}" "ba/intake/biome/S ("
-    has "${out##*$'\n'}" "), 2026-11-28 to 2026-12-27; run again by 2027-01-17"
-    print -r -- "$head" > "$m"
-    out=$(biome-archive 2>&1) && { print "no records, yet it succeeded"; exit 1; }
-    has "$out" "holds no app, media or website records"
-    print -r -- $'#!/bin/sh\necho "no Biome streams" >&2; exit 1' > "$script"
-    out=$(biome-archive 2>&1) && { print "a failed script, yet it succeeded"; exit 1; }
-    has "$out" "no Biome streams"
-    has "$out" "biome-archive: failed, nothing archived"
-    out=$(biome-archive --bogus 2>&1)
-    eq "$? $out" "2 usage: biome-archive" "usage"
+    has "${out##*$'\n'}" "biome: saved $INTAKE/biome/MADE ("
+    has "${out##*$'\n'}" "), 2026-11-28 to 2026-12-27; browsers: saved $INTAKE/browsers/MADE ("
+    has "${out##*$'\n'}" "), 2026-09-28 to 2026-12-26; run again by 2027-01-17"
+    # both fresh: nothing runs; --force runs both
+    copy biome $new "$biome"
+    copy browsers $new "$browsers"
+    : > "$RAN"
+    out=$(biome-archive) || { print -r -- "$out"; exit 1; }
+    has "$out" "biome: nothing copied, the copy of $(date +%F) (2026-11-28 to 2026-12-27) is under 7 days old; browsers: nothing copied"
+    has "$out" "; run again by 2027-01-17"
+    eq "$(<$RAN)" "" "fresh: nothing runs"
+    biome-archive --force > /dev/null
+    eq "$(<$RAN)" $'biome\nbrowsers' "--force runs both"
+    # each by its own date: an old one, one without its sums, one short of a file, one from the future
+    : > "$RAN"
+    mv "$INTAKE/browsers/$new" "$INTAKE/browsers/$old"
+    out=$(biome-archive)
+    eq "$(<$RAN)" browsers "only the old part"
+    has "$out" "biome: nothing copied"
+    has "$out" "browsers: saved"
+    copy browsers $new "$browsers"
+    : > "$RAN"
+    /bin/rm -f "$INTAKE/biome/$new/SHA256SUMS"
+    biome-archive > /dev/null
+    print -r -- "0  gone.tgz" > "$INTAKE/biome/$new/SHA256SUMS"
+    biome-archive > /dev/null
+    mv "$INTAKE/biome/$new" "$INTAKE/biome/20990101T000000Z"
+    copy biome 20990101T000000Z "$biome"
+    biome-archive > /dev/null
+    eq "$(<$RAN)" $'biome\nbiome\nbiome' "an unfinished or future copy does not count"
+    # one part failing leaves the other alone and fails the run
+    print -r -- $'#!/bin/sh\necho "cannot copy edge Default" >&2; exit 1' > "$dir/snapshot-browsers.py"
+    out=$(biome-archive --force 2>&1) && { print "a failed part, yet it succeeded"; exit 1; }
+    has "$out" "cannot copy edge Default"
+    has "${out##*$'\n'}" "biome: saved"
+    has "${out##*$'\n'}" "browsers: FAILED, nothing copied; run again by 2027-01-17"
+    print -r -- "${biome%%$'\n'*}" > "$SANDBOX/ba/biome.tsv"
+    out=$(biome-archive --force 2>&1) && { print "an empty copy, yet it succeeded"; exit 1; }
+    has "$out" "biome-archive: no dated records in"
 }
 
 # logbook_env: logbook-backup on an invented database in its own backup folder, as $src and
