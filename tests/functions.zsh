@@ -112,7 +112,7 @@ ssh() { print -r -- "ssh $*" >> "$SANDBOX/ssh.log"; return 1; }
 # INSTALL_PROFILE lines of functions/*.sh; with every REQUIRED_TOOLS name
 # stubbed, the result does not depend on what this machine has installed.
 typeset -A load_want=(
-    "MAC PERSONAL MAC" "anki-backup anki-restore archive awake backup btreset ccr claude-usage clean clipreset dbx-cloud dbx-local dbx-status doctor git-init gloc lman logbook-backup noise pull run search sync-cloud sync-local tidy tsync upgrade vcompress work"
+    "MAC PERSONAL MAC" "anki-backup anki-restore archive awake backup biome-archive btreset ccr claude-usage clean clipreset dbx-cloud dbx-local dbx-status doctor git-init gloc lman logbook-backup noise pull run search sync-cloud sync-local tidy tsync upgrade vcompress work"
     "MAC WORK MAC-WORK" "archive awake backup ccr claude-usage clean doctor git-init gloc lman noise pull run search sync-cloud sync-local tidy upgrade vcompress work"
     "LINUX PERSONAL FT" "clean doctor git-init gloc pull run vcompress"
     "LINUX SERVER HETZNER" "clean doctor git-init pull"
@@ -639,6 +639,37 @@ test_anki_backup() {
     has "$out" "pruned : backup-2026-01-02.colpkg"
     has "$out" "pruned : backup-2026-01-01.colpkg"
     eq "$(print -r -- "$dst"/*.colpkg(:t))" "backup-2026-01-03.colpkg backup-2026-01-05.colpkg" "anki keeps 2"
+}
+
+# biome-archive: the snapshot script's folder, size, days and next date in one line; a failure is one too
+test_biome_archive() {
+    mac_only # BSD date
+    load_one biome-archive.sh
+    ((${+functions[biome-archive]})) || exit 77 # python3 missing
+    export CLAUDE_CONFIG_DIR=$SANDBOX/ba/claude INTAKE=$SANDBOX/ba/intake
+    local script=$CLAUDE_CONFIG_DIR/skills/mac-activity/scripts/snapshot-biome.sh out
+    out=$(biome-archive 2>&1) && { print "no script, yet it succeeded"; exit 1; }
+    has "$out" "biome-archive: no $script"
+    mkdir -p "${script:h}" "$INTAKE/biome/S"
+    print -r -- $'#!/bin/sh\necho "$INTAKE/biome/S"; du -sh "$INTAKE/biome/S"/*' > "$script"
+    chmod +x "$script"
+    local head=$'stream\tside\tfiles\ttombstone_files\trecords\tfirst_utc\tlast_utc' m=$INTAKE/biome/S/manifest.tsv
+    print -r -- "$head"$'\nOther\tlocal\t1\t0\t1\t2001-01-01T00:00:00+00:00\t2030-01-01T00:00:00+00:00
+App.InFocus\tlocal\t1\t0\t2\t2026-11-29T10:00:00+00:00\t2026-12-27T00:28:17+00:00
+App.InFocus\tremote\t1\t0\t2\t2026-11-28T10:00:00+00:00\t2026-12-26T00:28:17+00:00
+App.WebUsage\tlocal\t1\t0\t0\tNone\tNone' > "$m"
+    out=$(biome-archive) || { print -r -- "$out"; exit 1; }
+    has "${out##*$'\n'}" "ba/intake/biome/S ("
+    has "${out##*$'\n'}" "), 2026-11-28 to 2026-12-27; run again by 2027-01-17"
+    print -r -- "$head" > "$m"
+    out=$(biome-archive 2>&1) && { print "no records, yet it succeeded"; exit 1; }
+    has "$out" "holds no app, media or website records"
+    print -r -- $'#!/bin/sh\necho "no Biome streams" >&2; exit 1' > "$script"
+    out=$(biome-archive 2>&1) && { print "a failed script, yet it succeeded"; exit 1; }
+    has "$out" "no Biome streams"
+    has "$out" "biome-archive: failed, nothing archived"
+    out=$(biome-archive --bogus 2>&1)
+    eq "$? $out" "2 usage: biome-archive" "usage"
 }
 
 # logbook_env: logbook-backup on an invented database in its own backup folder, as $src and
