@@ -687,8 +687,9 @@ _doctor_jobs() {
     done <<< "$(find -H "$_agents" "$_hm_agents" -maxdepth 1 -name 'com.darrenkuro.*.plist' 2> /dev/null)"
 }
 
-# --- Backups: flag the newest archive past 35 days (anki-backup runs by hand after a monthly
-# reminder; the nightly logbook-backup writes only after a change, _doctor_jobs watches the job).
+# --- Backups: flag the newest archive past 35 days (anki-backup runs by hand, mostly
+# through `backup` every 3 weeks; the nightly logbook-backup writes only after a change,
+# _doctor_jobs watches the job).
 # anki-backup copies with cp -p, so its mtime is when Anki wrote the backup.
 _doctor_backups() {
     local _bk_kind _dir _newest _days _bk="" _bkbad=() _fixes=()

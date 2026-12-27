@@ -4,7 +4,8 @@ _check_preamble || return 0
 
 # ─────────────────────────────────────────────────────────────────────────────
 # backup — run every backup at once, like `tidy` / `upgrade` for their halves.
-# Run by hand (a monthly reminder says so); only logbook-backup also runs nightly.
+# Run by hand, every 3 weeks: biome-archive copies what macOS drops after about 28
+# days. Only logbook-backup also runs nightly.
 #
 #   backup            run each part in order, keep going after a failure
 #   backup --dry-run  (or -n) pass --dry-run to every part
@@ -14,14 +15,15 @@ _check_preamble || return 0
 # not run by accident). A part not defined on this machine (its INSTALL_TAG /
 # INSTALL_PROFILE gate skipped it) is skipped, not failed. Returns 1 if any part
 # failed. A real run reports the summary to the Hetzner status store
-# (_status_put, stale after 35 days). UI helpers come from functions/_ui.sh.
+# (_status_put, stale after 24 days, before Biome loses any). UI helpers come
+# from functions/_ui.sh.
 # ─────────────────────────────────────────────────────────────────────────────
 backup() {
     _help "$0" "$@" && return 0
     local dry_run=false args=() arg
     _flags "backup [--dry-run]" dry_run=--dry-run,-n -- "$@" || return
     $dry_run && args=(--dry-run)
-    local parts=(anki-backup logbook-backup)
+    local parts=(anki-backup logbook-backup biome-archive)
     local part rc failed=0 summary=()
     for part in "${parts[@]}"; do
         _header "$part"
@@ -48,7 +50,7 @@ backup() {
     if ! $dry_run; then
         local level=ok
         [ $failed -eq 0 ] || level=fail
-        _status_put backup "$level" 3024000 "${msg#, }"
+        _status_put backup "$level" 2073600 "${msg#, }"
     fi
     return $failed
 }

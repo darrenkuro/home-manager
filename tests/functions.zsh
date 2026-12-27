@@ -552,20 +552,22 @@ test_flags_callers() {
     done
     anki-backup() { print -r -- "anki $*"; }
     logbook-backup() { print -r -- "logbook $*"; }
+    biome-archive() { print -r -- "biome $*"; }
     ssh() { print -r -- "${@[${@[(i)status-put]},-1]} <$(cat)>" >> "$SANDBOX/flags.ssh"; return 1; }
     : > "$SANDBOX/flags.ssh"
     out=$(plain "$(backup -n)")
     has "$out" "anki --dry-run"
     has "$out" "logbook --dry-run"
+    has "$out" "biome --dry-run"
     eq "$(<$SANDBOX/flags.ssh)" "" "backup -n reports nothing"
     out=$(plain "$(backup)")
     has "$out" "anki"
     [[ $out == *--dry-run* ]] && { print "backup without -n passed --dry-run"; exit 1; }
-    eq "$(<$SANDBOX/flags.ssh)" "status-put mac backup ok 3024000 - <anki-backup ok, logbook-backup ok>" "backup reports"
+    eq "$(<$SANDBOX/flags.ssh)" "status-put mac backup ok 2073600 - <anki-backup ok, logbook-backup ok, biome-archive ok>" "backup reports"
     : > "$SANDBOX/flags.ssh"
     logbook-backup() { return 3; }
     backup > /dev/null
-    eq "$(<$SANDBOX/flags.ssh)" "status-put mac backup fail 3024000 - <anki-backup ok, logbook-backup failed (exit 3)>" "backup reports a failure"
+    eq "$(<$SANDBOX/flags.ssh)" "status-put mac backup fail 2073600 - <anki-backup ok, logbook-backup failed (exit 3), biome-archive ok>" "backup reports a failure"
 }
 
 # ── backups ──────────────────────────────────────────────────────────────────
