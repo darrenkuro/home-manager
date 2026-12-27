@@ -19,11 +19,11 @@
     "claude-config": {
       "flake": false,
       "locked": {
-        "lastModified": 1798307963,
-        "narHash": "sha256-S4csen4G7RYXLfgISeBCGpdqik6yzN2AdcMW0L8qshA=",
+        "lastModified": 1798331812,
+        "narHash": "sha256-nowLaHqgAuhVFOzSiIhV9IbINfbvTIwjr6Ul/bxbIqU=",
         "ref": "refs/heads/main",
-        "rev": "9d5cf7f19a1e1634e487b7ea9618d8ee5879adb4",
-        "revCount": 268,
+        "rev": "8e2e9ba436b68ab5a953ac11556b9011cb052cb1",
+        "revCount": 271,
         "type": "git",
         "url": "ssh://git@github.com/darrenkuro/claude-config"
       },
