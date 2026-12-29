@@ -737,7 +737,8 @@ logbook_env() {
     export LOGBOOK_DATA=$src TMPDIR=$SANDBOX/$1/tmp
     ssh() { print -r -- "${@[${@[(i)status-put]},-1]} <$(cat)>" >> "$calls"; return 1; }
     sqlite3 "$src/logbook.db" 'pragma journal_mode = wal; create table t (x); insert into t values (1);
-        create table entries (x); insert into entries values (1); create table things (x); insert into things values (1);' > /dev/null
+        create table entries (x); insert into entries values (1); create table things (x); insert into things values (1);
+        create table files (x); insert into files values (1);' > /dev/null
     sqlite3 "$src/corpus.db" 'create table c (x);'
     print f > "$src/files/f"
     touch -t 202601010000 "$src"/*.db "$src/files/f" "$src/files"
@@ -877,6 +878,87 @@ test_logbook_backup_smaller() {
     out=$(logbook-backup --accept-smaller) || { print -r -- "$out"; exit 1; }
     has "$out" "done   : logbook-2"
     has "$(logbook-backup)" "db     : unchanged since"
+}
+
+# Lost attachments never push the good archive out, however much sources/ holds; one --accept-smaller
+# settles it for every later run, also when nothing at all is left to archive
+test_logbook_backup_files_lost() {
+    local src dst calls out good n lost
+    logbook_env lbl
+    fails() {
+        : > "$calls"
+        logbook-backup > "$SANDBOX/lbl/out" 2>&1 && { print "$1, yet logbook-backup succeeded"; exit 1; }
+        has "$(<$SANDBOX/lbl/out)" "$2"
+        eq "$(<$calls)" "status-put mac logbook-backup fail 2073600 - <exit 1>" "$1: reported"
+        eq "$(print -r -- "$dst"/*files-*(:t))" "$good" "$1: the good archive is the only one"
+    }
+    passes() {
+        out=$(logbook-backup "${@[2,-1]}" 2>&1) || { print -r -- "$1: $out"; exit 1; }
+        eq "$(print -r -- "$TMPDIR"/*(DN))" "" "$1: temp dir empty"
+        sleep 1.1 # the archive names have one-second steps
+    }
+    mkdir "$src/sources" "$src/files/ab"
+    for n in {1..9}; do head -c 6000 /dev/urandom > "$src/files/ab/$n"; done # 54 kB beside f
+    head -c 120000 /dev/urandom > "$src/sources/export"
+    sqlite3 "$src/logbook.db" "insert into files select value from json_each('[2,3,4,5,6,7,8,9,10]')"
+    passes "all there"
+    good=$(print -r -- "$dst"/logbook-files-*(:t))
+    eq "$(tar -tzf "$dst/$good" | grep -c '^files/.*[^/]$')" 10 "the attachments are under files/"
+    # emptied, the folder still there; the new archive would be two thirds of the good one
+    mv "$src/files/ab" "$SANDBOX/lbl/ab"
+    sleep 1.1
+    sqlite3 "$src/logbook.db" 'insert into t values (2);'
+    fails "emptied attachments" "files holds 1 of the 10 attachments in the database"
+    eq "$(print -rl -- "$dst"/logbook-2*(N) | wc -l | tr -d ' ')" 2 "the db is archived all the same"
+    # gone, with sources/ as it was
+    mv "$src/files" "$SANDBOX/lbl/files"
+    fails "missing attachments" "files holds 0 of the 10"
+    has "$(logbook-backup -n 2>&1)" "files holds 0 of the 10"
+    # moved: $LOGBOOK_FILES is counted and archived in its place; an unmounted one is a loss
+    mv "$SANDBOX/lbl/ab" "$SANDBOX/lbl/files/ab"
+    mv "$SANDBOX/lbl/files" "$SANDBOX/lbl/store"
+    LOGBOOK_FILES=$SANDBOX/lbl/away fails "an unmounted store" "away holds 0 of the 10"
+    touch "$SANDBOX/lbl/store/f"
+    LOGBOOK_FILES=$SANDBOX/lbl/store passes "a moved store"
+    lost=$(print -r -- "$dst"/logbook-files-*(:t))
+    [[ $lost != "$good" ]] || { print "a moved store was not archived"; exit 1; }
+    mkdir "$SANDBOX/lbl/restored" && tar -xf "$dst/$lost" -C "$SANDBOX/lbl/restored"
+    eq "$(cd "$SANDBOX/lbl/restored" && print -r -- *) $(diff -r "$SANDBOX/lbl/store" "$SANDBOX/lbl/restored/files")" "files sources " "restored as files/ + sources/"
+    # accepted once: archived, and no later run fails, changed or not
+    passes "accepted" --accept-smaller
+    has "$out" "done   : logbook-files-2"
+    passes "after it"
+    has "$out" "files  : unchanged since"
+    print x > "$src/sources/more"
+    passes "after it, with a change"
+    has "$out" "done   : logbook-files-2"
+    # nothing at all left: the same
+    mv "$src/sources" "$SANDBOX/lbl/sources"
+    passes "nothing left" --accept-smaller
+    passes "after nothing left"
+    # attachments the database lists no more are no loss
+    mv "$SANDBOX/lbl/sources" "$src/sources"
+    mkdir "$src/files" && print f > "$src/files/f"
+    sqlite3 "$src/logbook.db" 'delete from files where x > 1;'
+    passes "no rows, no alarm"
+}
+
+# sources/ that shrinks is caught by the size; accepted once, the next run passes
+test_logbook_backup_sources_lost() {
+    local src dst calls out
+    logbook_env lbq
+    mkdir "$src/sources"
+    head -c 100000 /dev/urandom > "$src/sources/export"
+    out=$(logbook-backup) || { print -r -- "$out"; exit 1; }
+    sleep 1.1
+    /bin/rm -f "$src/sources/export"
+    out=$(logbook-backup 2>&1) && { print "emptied sources were archived"; exit 1; }
+    has "$out" "less than half of logbook-files-2"
+    out=$(logbook-backup --accept-smaller) || { print -r -- "$out"; exit 1; }
+    sleep 1.1
+    print x > "$src/sources/more"
+    out=$(logbook-backup) || { print -r -- "$out"; exit 1; }
+    has "$out" "done   : logbook-files-2"
 }
 
 # 3 newest, then the last one of 2 earlier weeks; other names are never touched

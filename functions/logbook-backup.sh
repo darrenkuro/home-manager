@@ -17,15 +17,17 @@ typeset -g _LOGBOOK_DB="logbook-$_LOGBOOK_DAY-$_LOGBOOK_TIME.tar.zst" _LOGBOOK_F
 #   logbook-backup --keep     the same, and mark the newest archives as kept
 #   logbook-backup --dry-run  (or -n) show what would be copied
 #   logbook-backup --accept-smaller
-#                             archive a database without entries or things, or one that packs
-#                             to under half of the last archive; both fail otherwise, so a
-#                             lost database never pushes the good archives out
+#                             archive a database without entries or things, files/ with under
+#                             half of the attachments the database lists, or either archive at
+#                             under half the size of the last one; all fail otherwise, so a lost
+#                             database or folder never pushes the good archives out. Once
+#                             accepted, the new archive is the measure for the next runs
 #
 # In _backup/claude/logbook:
 #   logbook-<day>-<time>.tar.zst    every *.db of the data folder; the newest 3 stay,
 #                                   plus the last one of each of 2 earlier weeks
-#   logbook-files-<day>-<time>.tgz  files/ + sources/; the newest stays, plus the
-#                                   last one of an earlier week
+#   logbook-files-<day>-<time>.tgz  files/ (or $LOGBOOK_FILES, under that name) + sources/;
+#                                   the newest stays, plus the last one of an earlier week
 # Any other name is never pruned: keep-* (what --keep renames to; by hand works
 # too), and the names without a time from before 2026-12-26.
 # Restore: tar -xf <archive> into an empty folder, with zstd on PATH.
@@ -82,7 +84,7 @@ _logbook_reference() {
 
 # _logbook_backup <dry_run> <keep> <smaller>: the backup itself, true or false
 _logbook_backup() {
-    local dry_run=$1 keep=$2 smaller=$3 last=""
+    local dry_run=$1 keep=$2 smaller=$3 last="" last_files="" lost=false files="" sources=""
     local src="${LOGBOOK_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/logbook}"
     [ -f "$src/logbook.db" ] || src="${DEV:-$HOME/Documents/dev}/logbook/data"
     if [ ! -f "$src/logbook.db" ]; then
@@ -95,9 +97,11 @@ _logbook_backup() {
         return 1
     fi
     local dst="$_BACKUP_ROOT/logbook"
-    local stamp old new dirs=() d db_out="" files_out="" stage
+    local stamp old new d db_out="" files_out="" stage
     stamp=$(date +%F-%H%M%S)
-    for d in files sources; do [ -d "$src/$d" ] && dirs+=("$d"); done
+    d=${LOGBOOK_FILES:-$src/files}
+    if [ -d "$d" ]; then files=$(cd "$d" && pwd -P) || return 1; fi
+    if [ -d "$src/sources" ]; then sources=$src/sources; fi
 
     # An archive carries the time its run started, so anything newer is not in it. An empty
     # WAL only says somebody opened the db; -newercm (change time) also sees a db put back with
@@ -114,15 +118,20 @@ _logbook_backup() {
     else
         echo "db     : unchanged since ${old##*/}"
     fi
-    if [ ${#dirs[@]} -gt 0 ]; then
-        old=$(_logbook_reference "$_LOGBOOK_FILES") || return 1
-        new=yes
-        if [ -n "$old" ]; then
-            new=$(cd "$src" && find "${dirs[@]}" -newer "$old" -print -quit) || return 1
+    old=$(_logbook_reference "$_LOGBOOK_FILES") || return 1
+    d=$(_logbook_files_lost "$src/logbook.db" "$files" "$old") || return 1
+    if [ -n "$d" ] && ! $smaller; then
+        lost=true
+        echo "logbook-backup: ${LOGBOOK_FILES:-$src/files} $d; on purpose: --accept-smaller" >&2
+    elif [ -n "$d$files$sources" ]; then
+        $smaller || last_files=$old
+        new=yes # an accepted loss is always archived, even as an empty archive: the next runs are measured by it
+        if [ -n "$old" ] && [ -z "$d" ]; then
+            new=$(find ${files:+"$files"} ${sources:+"$sources"} -newer "$old" -print -quit) || return 1
         fi
         if [ -n "$new" ]; then
             files_out="logbook-files-$stamp.tgz"
-            echo "files  : ${dirs[*]} → $dst/$files_out"
+            echo "files  : ${files:+$files }${sources:+$sources }→ $dst/$files_out"
         else
             echo "files  : unchanged since ${old##*/}"
         fi
@@ -147,9 +156,10 @@ _logbook_backup() {
             umask 077 # private rows
             touch "$stage/started"
             [ -z "$db_out" ] || _logbook_pack_db "$src" "$stage" "$dst/$db_out" "$smaller" "$last" || exit 1
-            [ -z "$files_out" ] || _logbook_pack_files "$src" "$stage" "$dst/$files_out" "${dirs[@]}" || exit 1
+            [ -z "$files_out" ] || _logbook_pack_files "$files" "$sources" "$stage" "$dst/$files_out" "$last_files" || exit 1
         ) || return 1
     fi
+    ! $lost || return 1 # after the database is safe, before anything is pruned
 
     if $keep; then
         for d in "$_LOGBOOK_DB" "$_LOGBOOK_FILES"; do
@@ -197,11 +207,37 @@ _logbook_pack_db() {
     _logbook_place "$stage" db.tar.zst "$out"
 }
 
-# _logbook_pack_files <data dir> <stage dir> <archive> <folder>…
+# _logbook_files_lost <database> <files folder, or nothing> <last archive, or nothing>: says so when
+# under half of the attachments the database lists are there. The last archive settles it when it
+# holds no more than that either: it was accepted. False when one of them cannot be read.
+_logbook_files_lost() {
+    local rows=0 have=0 list
+    list=$(sqlite3 "$1" "select 1 from sqlite_master where type = 'table' and name = 'files'") || return 1
+    if [ -n "$list" ]; then rows=$(sqlite3 "$1" 'select count(*) from files') || return 1; fi
+    if [ -n "$2" ]; then
+        list=$(find "$2" -type f) || return 1
+        have=$(printf '%s' "$list" | grep -c '')
+    fi
+    [ "$((have * 2))" -lt "$rows" ] || return 0
+    if [ -n "$3" ]; then
+        list=$(tar -tzf "$3") || return 1
+        [ "$((have * 2))" -lt "$(printf '%s\n' "$list" | grep -c '^files/.*[^/]$')" ] || return 0
+    fi
+    echo "holds $have of the $rows attachments in the database"
+}
+
+# _logbook_pack_files <files folder> <sources folder> <stage dir> <archive> <last archive>; either
+# folder may be missing. The link gives $LOGBOOK_FILES the name files/, whatever it is called.
 _logbook_pack_files() {
-    local src=$1 stage=$2 out=$3
-    shift 3
-    tar -czf "$stage/files.tgz" -C "$src" "$@" || return 1
+    local files=$1 sources=$2 stage=$3 out=$4 last=$5 args=()
+    if [ -n "$files" ]; then ln -s "$files" "$stage/files" && args+=(-C "$stage" files/.) || return 1; fi
+    if [ -n "$sources" ]; then args+=(-C "${sources%/*}" sources); fi
+    [ ${#args[@]} -gt 0 ] || args=(-T /dev/null)
+    tar -czf "$stage/files.tgz" "${args[@]}" || return 1
+    if [ -n "$last" ] && [ "$(($(/usr/bin/stat -f %z "$stage/files.tgz") * 2))" -lt "$(/usr/bin/stat -f %z "$last")" ]; then
+        echo "logbook-backup: the new archive is less than half of ${last##*/}; on purpose: --accept-smaller" >&2
+        return 1
+    fi
     _logbook_place "$stage" files.tgz "$out"
 }
 
