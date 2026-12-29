@@ -10,8 +10,8 @@ typeset -g _LOGBOOK_DB="logbook-$_LOGBOOK_DAY-$_LOGBOOK_TIME.tar.zst" _LOGBOOK_F
 
 # ─────────────────────────────────────────────────────────────────────────────
 # logbook-backup — a consistent copy of Logbook's databases and its files to
-# Dropbox. Runs every night on the MacBook (modules/apps/logbook-backup.nix), by
-# hand, or through `backup` with the others. Nothing changed: nothing is written.
+# Dropbox. Run by hand, alone or through `backup` with the others. Nothing
+# changed: nothing is written.
 #
 #   logbook-backup            back up what changed since the newest archive, prune
 #   logbook-backup --keep     the same, and mark the newest archives as kept
@@ -36,7 +36,7 @@ typeset -g _LOGBOOK_DB="logbook-$_LOGBOOK_DAY-$_LOGBOOK_TIME.tar.zst" _LOGBOOK_F
 # (setup-cleanup Area G), else the old in-checkout $DEV/logbook/data.
 # Ad-hoc pre-migration snapshots stay at the _backup/claude root (another kind).
 # A real run reports ok or fail to the Hetzner status store (_status_put, stale
-# after 3 days: the job runs nightly).
+# after 24 days, like `backup`).
 # ─────────────────────────────────────────────────────────────────────────────
 logbook-backup() {
     _help "$0" "$@" && return 0
@@ -48,9 +48,9 @@ logbook-backup() {
     $dry_run && return "$rc"
     if [ "$rc" -eq 0 ]; then
         newest=$(_logbook_newest "$_LOGBOOK_DB")
-        _status_put logbook-backup ok 259200 "${newest##*/} $(/usr/bin/du -Ah "$newest" | cut -f1)"
+        _status_put logbook-backup ok 2073600 "${newest##*/} $(/usr/bin/du -Ah "$newest" | cut -f1)"
     else
-        _status_put logbook-backup fail 259200 "exit $rc"
+        _status_put logbook-backup fail 2073600 "exit $rc"
     fi
     return "$rc"
 }

@@ -5,7 +5,7 @@ _check_preamble || return 0
 # ─────────────────────────────────────────────────────────────────────────────
 # backup — run every backup at once, like `tidy` / `upgrade` for their halves.
 # Run by hand, every 3 weeks: biome-archive copies what macOS drops after about 28
-# days. Only logbook-backup also runs nightly.
+# days. Nothing is scheduled.
 #
 #   backup            run each part in order, keep going after a failure
 #   backup --dry-run  (or -n) pass --dry-run to every part

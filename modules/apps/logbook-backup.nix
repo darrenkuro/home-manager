@@ -1,4 +1,5 @@
-# Nightly `logbook-backup` (functions/logbook-backup.sh: what it writes and keeps). Imported on the
+# zstd for `logbook-backup`, and a nightly run of it, parked since 2026-12-29 (`enable = false`): backups
+# are made by hand, with `backup`; macOS never let the job read Documents or Dropbox. Imported on the
 # MacBook only, the one Mac with the live database. A home-manager agent, so `re` installs it. Asleep at
 # 03:30: launchd runs it at the next wake; switched off: the next night. Nothing at login or on `re`.
 # `doctor machine` flags a failed, missing or silent job. macOS may ask once for access to
@@ -8,7 +9,7 @@
     home.packages = [ pkgs.zstd ];
 
     launchd.agents.logbook-backup = {
-        enable = true;
+        enable = false;
         waitForNixStore = false; # Login Items then says "logbook-backup", not "sh"
         config = {
             Label = "com.darrenkuro.logbook-backup";

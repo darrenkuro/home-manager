@@ -753,7 +753,7 @@ test_logbook_backup() {
     local -a dbs=("$dst"/logbook-2*.tar.zst(N)) tgz=("$dst"/logbook-files-*.tgz(N))
     eq "${#dbs} ${#tgz} $(print -rl -- "$dst"/*(DN) | wc -l | tr -d ' ')" "1 1 2" "one archive of each, nothing else"
     eq "$(/usr/bin/stat -f %Lp $dbs $tgz | paste -sd' ' -)" "600 600" "private"
-    has "$(<$calls)" "status-put mac logbook-backup ok 259200 - <${dbs[1]:t} "
+    has "$(<$calls)" "status-put mac logbook-backup ok 2073600 - <${dbs[1]:t} "
     d=$SANDBOX/lb/restored
     mkdir "$d" && tar -xf "$dbs[1]" -C "$d"
     eq "$(print -r -- "$d"/*(:t))" "corpus.db logbook.db" "every db is in it, no -wal or -shm"
@@ -765,7 +765,7 @@ test_logbook_backup() {
     has "$out" "db     : unchanged since ${dbs[1]:t}"
     has "$out" "files  : unchanged since ${tgz[1]:t}"
     eq "$(print -rl -- "$dst"/*(DN) | wc -l | tr -d ' ')" 2 "nothing written"
-    has "$(<$calls)" "status-put mac logbook-backup ok 259200 - <${dbs[1]:t} "
+    has "$(<$calls)" "status-put mac logbook-backup ok 2073600 - <${dbs[1]:t} "
     # a write that is still only in the WAL counts; the attachments stay as they are
     sleep 1.1 # the archive names have one-second steps
     print x > "$src/logbook.db-wal"
@@ -824,7 +824,7 @@ test_logbook_backup_fails() {
     fails() {
         : > "$calls"
         "${@[2,-1]}" > "$SANDBOX/lbf/out" 2>&1 && { print "$1, yet logbook-backup succeeded"; exit 1; }
-        eq "$(<$calls)" "status-put mac logbook-backup fail 259200 - <exit 1>" "$1: reported"
+        eq "$(<$calls)" "status-put mac logbook-backup fail 2073600 - <exit 1>" "$1: reported"
         eq "$(print -r -- "$dst"/*(DN:t))" "$before" "$1: archives untouched"
         eq "$(print -r -- "$TMPDIR"/*(DN))" "" "$1: temp dir empty"
     }
