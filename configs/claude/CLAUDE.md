@@ -28,6 +28,11 @@ This file: `~/.config/home-manager/configs/claude/CLAUDE.md` (edit, then `re` to
 
 **Backups** (2026-12-19): no backup by default. Make none when the thing is already recoverable: content going into git, an Apple Note (Recently Deleted keeps it 30 days), a Dropbox delete (Deleted files), a Logbook edit (revisions, `undo`). Make one only before a bulk or irreversible change with no other way back. It goes in `~/Library/CloudStorage/Dropbox/_backup/claude` (create the dir if missing), never in the cwd or project dirs, and one snapshot per kind, not one per step. Once the change is confirmed and deleting the copy loses nothing major, propose deleting it in the same session: show the list, delete through the Dropbox connector on my go. This never covers `keep-*` or any other sole copy of data.
 
+**Hotspot** (2026-12-31): on a phone hotspot or any metered network, no bulk backups and no Dropbox syncing during agent work. Check before anything large and in every recurring check of a long run: `ipconfig getsummary "$(route -n get default | awk '/interface/{print $2}')" | grep 'IsExpensive : TRUE'` prints a line when metered. Then:
+
+- Quit Dropbox (`osascript -e 'tell application "Dropbox" to quit'`), say so, and open it again (`open -gja Dropbox`) once the check prints nothing. A quit by me is only undone by me: never start a Dropbox that Darren quit himself.
+- Run no `backup`, `logbook-backup` or other bulk upload or download. A copy needed before a risky change stays local (`cp -c`, outside Dropbox); the real backup waits for Wi-Fi and goes on the to-do list.
+
 **Skills**: Live in `~/Documents/dev/claude-config`. Any skill creation or edit — including via `/skill-creator` — follows that repo's `STANDARDS.md` and must pass `python3 tools/lint-skills.py` (design rationale: its `ARCHITECTURE.md`). Edit there, commit/push, then `re` (it bumps claude-config to its pushed HEAD first).
 
 **hm** (home-manager): `~/.config/home-manager` — load its CLAUDE.md before editing (commit-after-change rule).
