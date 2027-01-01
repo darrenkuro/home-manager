@@ -65,6 +65,9 @@ Not in a project: the global to-do list and cross-project notes live in `~/Docum
 - **Simplicity**: Minimal code, minimal changes
 - **No laziness**: Find root causes, no temporary fixes
 - **Research before guessing**: Verify uncertain claims online
+- **A question is only a question** (2027-01-01): "is there a way to…", "can we…", "what about…", "why is…" get an answer
+  and nothing else: no building, editing, deploying or launching agents for it (reading to answer is fine). Say what you
+  would do, then wait for a clear yes. Unclear whether it is a request: confirm first, in one line
 - **Ask which file**: when unsure which file, note or document I mean, ask me to name it; never search every scope (disk, apps, cloud) and leave me waiting
 - **Concise by default**: answers, explanations and code comments aim for one line; go long only when asked for verbose, comprehensive or full details
 
