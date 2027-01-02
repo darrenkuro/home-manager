@@ -107,6 +107,12 @@ Not in a project: the global to-do list and cross-project notes live in `~/Docum
   delete and work around it (write to a new path, use the scratchpad); delete them all in one batch as the
   session's very last step, so any prompt comes only after the work is done
 
+### Session project (Logbook)
+
+Logbook counts each session to a project by the files it touches. When Darren names the project ("logbook for now"), or the
+files would say another one, run `node ~/Documents/dev/logbook/src/cli.ts working-on <project>` once (2027-01-02); it holds
+until the next one or a pause of half an hour. "No project is called …": ask before adding `--new`.
+
 ### Process Management
 
 Verify processes are killed before restarting. `kill` may not kill child processes — check with `ps aux | grep <pattern>`.
