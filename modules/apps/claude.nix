@@ -48,6 +48,19 @@
     # hm-managed hooks by event — reconciled into settings.json by claudeSettings
     # below, keyed by command path so user-added hooks survive every rebuild
     hmHooks = {
+        SessionStart = [
+            {
+                # Starts `logbook update` in the background twice a day; one line when payments wait to be filed, else nothing (no tokens)
+                matcher = "startup";
+                hooks = [
+                    {
+                        type = "command";
+                        command = "~/.config/claude/hooks/payments-waiting.sh";
+                        timeout = 5;
+                    }
+                ];
+            }
+        ];
         PreToolUse = [
             {
                 matcher = "Read|Edit|Write|Bash|Grep";
