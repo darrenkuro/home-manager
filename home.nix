@@ -205,5 +205,6 @@ in
     lib.optionals ( machine == "mac" ) [
         ./modules/apps/gitbadge.nix # GitBadge is installed on the MacBook only
         ./modules/apps/logbook-backup.nix # the live Logbook database is here
+        ./modules/apps/logbook-server.nix # so is its web app
     ] ++ lib.optionals ( machine == "ft" ) [ ./modules/system/linux-ft.nix ];
 }
